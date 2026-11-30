@@ -206,6 +206,7 @@ class _VehiculoDetailAdminPageState extends State<VehiculoDetailAdminPage> {
                               "15_Marca",
                               [
                                 "Hyundai Atos",
+                                "Hyundai i10 GL",
                                 "Hyundai Grand I10",
                                 "Kia Picanto Ekotaxi",
                                 "Kia Picanto Ekotaxi LX",
@@ -219,6 +220,8 @@ class _VehiculoDetailAdminPageState extends State<VehiculoDetailAdminPage> {
                                 "Renault Logan",
                                 "Renault Clio Express",
                                 "Chevrolet Chevy Taxi",
+                                "Chevrolet Spark LS",
+                                "TAXI 7:24",
                                 "Otro",
                               ],
                             ),
