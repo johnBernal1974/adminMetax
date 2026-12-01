@@ -304,3 +304,204 @@ exports.enviarPlantillaConductores = onCall(
     }
   }
 );
+
+exports.activarConductorConPrueba = onCall(
+  { region: "us-central1" },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Debe iniciar sesión."
+      );
+    }
+
+    const conductorId = request.data?.conductorId;
+
+    if (
+      typeof conductorId !== "string" ||
+      !conductorId.trim() ||
+      conductorId.includes("/")
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Conductor inválido."
+      );
+    }
+
+    const db = admin.firestore();
+    const operadorRef = db.collection("Operadores")
+      .doc(request.auth.uid);
+
+    const conductorRef = db.collection("Drivers")
+      .doc(conductorId);
+
+    const configRef = db.collection("Prices")
+      .doc("suscripciones");
+
+    const vehiculosQuery = conductorRef
+      .collection("vehiculos")
+      .where("estado_documentos", "==", "aprobado")
+      .limit(1);
+
+    try {
+      const resultado = await db.runTransaction(async (tx) => {
+        const operadorSnap = await tx.get(operadorRef);
+        const conductorSnap = await tx.get(conductorRef);
+        const configSnap = await tx.get(configRef);
+        const vehiculosSnap = await tx.get(vehiculosQuery);
+
+        if (
+          !operadorSnap.exists ||
+          operadorSnap.data().activo !== true
+        ) {
+          throw new HttpsError(
+            "permission-denied",
+            "Operador no autorizado."
+          );
+        }
+
+        if (!conductorSnap.exists) {
+          throw new HttpsError(
+            "not-found",
+            "Conductor no encontrado."
+          );
+        }
+
+        if (vehiculosSnap.empty) {
+          throw new HttpsError(
+            "failed-precondition",
+            "No hay vehículos aprobados."
+          );
+        }
+
+        const operador = operadorSnap.data();
+        const conductor = conductorSnap.data();
+        const vehiculoDoc = vehiculosSnap.docs[0];
+        const vehiculo = vehiculoDoc.data();
+
+        const ahora = new Date();
+
+        // Fecha y hora de Colombia.
+        const colombia = new Date(
+          ahora.getTime() - 5 * 60 * 60 * 1000
+        );
+
+        const meses = [
+          "enero", "febrero", "marzo", "abril",
+          "mayo", "junio", "julio", "agosto",
+          "septiembre", "octubre", "noviembre",
+          "diciembre"
+        ];
+
+        const dosDigitos = (valor) =>
+          String(valor).padStart(2, "0");
+
+        const fechaActivacion =
+          `${colombia.getUTCDate()} de ` +
+          `${meses[colombia.getUTCMonth()]}/` +
+          `${colombia.getUTCFullYear()} - ` +
+          `${dosDigitos(colombia.getUTCHours())}:` +
+          `${dosDigitos(colombia.getUTCMinutes())}:` +
+          `${dosDigitos(colombia.getUTCSeconds())}`;
+
+        const primeraActivacion =
+          conductor["11_Esta_activado"] === false &&
+          conductor["Verificacion_Status"] !== "activado" &&
+          !conductor["12_Fecha_Activacion"] &&
+          !conductor["13_Nombre_Activador"];
+
+        const suscripcion = conductor.suscripcion || {};
+
+        const data = {
+          "Verificacion_Status": "activado",
+          "11_Esta_activado": true,
+          "38_Esta_bloqueado": false,
+          "vehiculoActivoId": vehiculoDoc.id,
+          "placaActiva": vehiculo["18_Placa"],
+          "13_Nombre_Activador":
+            `${operador["01_Nombres"] || "Nombre"} ` +
+            `${operador["02_Apellidos"] || "Apellido"}`,
+          "12_Fecha_Activacion": fechaActivacion
+        };
+
+        let pruebaAsignada = false;
+
+        if (
+          primeraActivacion &&
+          suscripcion.prueba_utilizada !== true &&
+          !suscripcion.vigente_hasta
+        ) {
+          const config = configSnap.data();
+
+          if (
+            !configSnap.exists ||
+            config.habilitado !== true ||
+            !Number.isInteger(config.dias_prueba) ||
+            config.dias_prueba <= 0
+          ) {
+            throw new HttpsError(
+              "failed-precondition",
+              "Configuración de prueba no disponible."
+            );
+          }
+
+          // Inicio del día calendario en Colombia.
+          const inicio = new Date(Date.UTC(
+            colombia.getUTCFullYear(),
+            colombia.getUTCMonth(),
+            colombia.getUTCDate(),
+            5, 0, 0
+          ));
+
+          // Vencimiento exclusivo.
+          const fin = new Date(
+            inicio.getTime() +
+            config.dias_prueba * 24 * 60 * 60 * 1000
+          );
+
+          data.suscripcion = {
+            ...suscripcion,
+            vigente_desde:
+              admin.firestore.Timestamp.fromDate(inicio),
+            vigente_hasta:
+              admin.firestore.Timestamp.fromDate(fin),
+            tipo_vigencia: "prueba",
+            prueba_utilizada: true,
+            promocion_utilizada:
+              suscripcion.promocion_utilizada === true,
+            actualizado_en:
+              admin.firestore.FieldValue.serverTimestamp()
+          };
+
+          pruebaAsignada = true;
+        }
+
+        tx.update(conductorRef, data);
+
+        return {
+          activado: true,
+          pruebaAsignada
+        };
+      });
+
+      console.log("[ACTIVACION_CONDUCTOR]", resultado);
+
+      return resultado;
+
+    } catch (error) {
+      console.error(
+        "[ACTIVACION_CONDUCTOR] Error:",
+        error
+      );
+
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible activar el conductor."
+      );
+    }
+  }
+);

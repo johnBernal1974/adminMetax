@@ -2772,10 +2772,11 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
 
 
 
-  Future<void> activarConductorEnFirestore() async {
-    try {
+  Future<bool> activarConductorEnFirestore() async {
+    bool activado = false;
 
-      /// 🔥 LOADING
+    try {
+      // Mostrar diálogo de carga.
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -2790,59 +2791,55 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
         ),
       );
 
-      final vehiculosSnapshot = await FirebaseFirestore.instance
-          .collection("Drivers")
-          .doc(widget.driver.id)
-          .collection("vehiculos")
-          .where("estado_documentos", isEqualTo: "aprobado")
-          .limit(1)
-          .get();
+      // Activar conductor y asignar prueba desde el backend.
+      await _functions
+          .httpsCallable('activarConductorConPrueba')
+          .call({
+        "conductorId": widget.driver.id,
+      });
 
-      if (vehiculosSnapshot.docs.isEmpty) {
-        throw Exception("No hay vehículos aprobados");
-      }
+      activado = true;
 
-      final vehiculoDoc = vehiculosSnapshot.docs.first;
-      final vehiculoData = vehiculoDoc.data();
-
-      /// 🔥 1. ACTIVAR EN FIRESTORE
-      final data = {
-        "Verificacion_Status": "activado",
-        "11_Esta_activado": true,
-        "38_Esta_bloqueado": false,
-        "vehiculoActivoId": vehiculoDoc.id,
-        "placaActiva": vehiculoData["18_Placa"],
-        "13_Nombre_Activador":
-        "${nameOperador ?? 'Nombre'} ${apellidosOperador ?? 'Apellido'}",
-        "12_Fecha_Activacion":
-        DateFormat("d 'de' MMMM/yyyy - HH:mm:ss", 'es_ES')
-            .format(DateTime.now()),
-      };
-
-      await _driverProvider.update(data, widget.driver.id);
-
-      /// 🔥 2. ENVIAR WHATSAPP (PLANTILLA)
-      final telefono = widget.driver.the07Celular; // 👈 TU CAMPO
+      // Enviar WhatsApp.
+      final telefono = widget.driver.the07Celular;
       final nombre = widget.driver.the01Nombres;
 
-      await _functions.httpsCallable('enviarPlantillaActivacion').call({
+      await _functions
+          .httpsCallable('enviarPlantillaActivacion')
+          .call({
         "telefono": telefono,
         "nombre": nombre,
       });
 
-      /// 🔥 CERRAR LOADING
-      if (context.mounted) Navigator.pop(context);
+      if (context.mounted) {
+        Navigator.pop(context);
 
-      /// 🔥 ÉXITO
-      if (!context.mounted) return;
-      _showSnackBar(context, '✅ Conductor activado y mensaje enviado');
+        _showSnackBar(
+          context,
+          '✅ Conductor activado y mensaje enviado',
+        );
+      }
+
+      return true;
 
     } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context);
 
-      /// 🔥 CERRAR LOADING SI FALLA
-      if (context.mounted) Navigator.pop(context);
+        if (activado) {
+          _showSnackBar(
+            context,
+            '⚠️ Conductor activado, pero no se pudo enviar el mensaje',
+          );
+        } else {
+          _showSnackBar(
+            context,
+            '❌ Error al activar conductor: ${e.toString()}',
+          );
+        }
+      }
 
-      _showSnackBar(context, '❌ Error: ${e.toString()}');
+      return activado;
     }
   }
 
@@ -2956,7 +2953,9 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
               onPressed: () async {
                 Navigator.of(context).pop(); // cerrar diálogo primero
 
-                await activarConductorEnFirestore();
+                final activado = await activarConductorEnFirestore();
+
+                if (!activado || !context.mounted) return;
 
                 setState(() {
                   widget.driver.the38EstaBloqueado = false;
