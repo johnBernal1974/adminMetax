@@ -71,6 +71,12 @@ class Driver {
   int? escuadronId;
   bool? esCapitan;
 
+  Timestamp? suscripcionDesde;
+  Timestamp? suscripcionHasta;
+  String? suscripcionTipo;
+  bool promocionUtilizada;
+  bool pruebaUtilizada;
+
 
   Driver({
     required this.id,
@@ -130,11 +136,21 @@ class Driver {
     this.isElite = false,
     this.escuadronId,
     this.esCapitan = false,
+
+    this.suscripcionDesde,
+    this.suscripcionHasta,
+    this.suscripcionTipo,
+    this.promocionUtilizada = false,
+    this.pruebaUtilizada = false,
   });
 
   factory Driver.fromJson(Map<String, dynamic> json) {
 
     final rawFecha = json["10_Fecha_Registro_Timestamp"];
+
+    final suscripcion = json["suscripcion"] is Map
+        ? Map<String, dynamic>.from(json["suscripcion"])
+        : <String, dynamic>{};
 
     return Driver(
       id: json["id"],
@@ -211,6 +227,21 @@ class Driver {
       escuadronId: json["escuadron_id"],
       esCapitan: json["es_capitan"] ?? false,
 
+      suscripcionDesde: suscripcion["vigente_desde"] is Timestamp
+          ? suscripcion["vigente_desde"] as Timestamp
+          : null,
+
+      suscripcionHasta: suscripcion["vigente_hasta"] is Timestamp
+          ? suscripcion["vigente_hasta"] as Timestamp
+          : null,
+
+      suscripcionTipo: suscripcion["tipo_vigencia"] is String
+          ? suscripcion["tipo_vigencia"] as String
+          : null,
+
+      promocionUtilizada: suscripcion["promocion_utilizada"] == true,
+      pruebaUtilizada: suscripcion["prueba_utilizada"] == true,
+
     );
   }
 
@@ -272,6 +303,7 @@ class Driver {
     "is_elite": isElite ?? false,
     "escuadron_id": escuadronId,
     "es_capitan": esCapitan ?? false,
+
 
   };
 }

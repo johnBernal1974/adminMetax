@@ -780,7 +780,7 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                 ),
 
                 _buildInfoRowHorizontal(
-                  'Saldo Recarga',
+                  'Crédito disponible',
                   _formatearNumero(driver.the32SaldoRecarga), // ✅
                 ),
 
@@ -834,7 +834,7 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                 ),
 
                 _buildInfoRow(
-                  'Saldo Recarga',
+                  'Crédito disponible',
                   _formatearNumero(driver.the32SaldoRecarga), // ✅
                 ),
 
@@ -842,10 +842,633 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                 _buildVerificationStatus(driver, fontSize),
               ],
             ),
+
+            const SizedBox(height: 20),
+
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 450,
+                ),
+                child: _buildTarjetaSuscripcion(driver),
+              ),
+            ),
+
           ],
         );
       },
     );
+  }
+
+  Widget _buildTarjetaSuscripcion(Driver driver) {
+    final desde = driver.suscripcionDesde?.toDate();
+    final hasta = driver.suscripcionHasta?.toDate();
+    final ahora = DateTime.now();
+
+    final vigente = desde != null &&
+        hasta != null &&
+        !ahora.isBefore(desde) &&
+        ahora.isBefore(hasta);
+
+    final String estado = vigente
+        ? 'Vigente'
+        : hasta == null
+        ? 'Sin suscripción'
+        : ahora.isBefore(hasta)
+        ? 'Pendiente de inicio'
+        : 'Vencida';
+
+    final tipos = {
+      'prueba': 'Periodo de prueba',
+      'promocion': 'Promoción',
+      'mensual': 'Mensual',
+      'cortesia': 'Cortesía',
+    };
+
+    final tipo = tipos[driver.suscripcionTipo] ?? 'No asignada';
+
+    final ultimoDia = hasta == null
+        ? 'No asignado'
+        : DateFormat('dd/MM/yyyy').format(
+      hasta.toUtc().subtract(
+        const Duration(hours: 5, days: 1),
+      ),
+    );
+
+    final colorEstado = vigente ? Colors.green : Colors.orange;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Suscripción Meta X',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const Divider(),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Estado'),
+                Text(
+                  estado,
+                  style: TextStyle(
+                    color: colorEstado,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Tipo de suscripción'),
+                Text(tipo),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Último día de vigencia'),
+                Text(ultimoDia),
+              ],
+            ),
+            if (isRecargasvisible &&
+                driver.verificacionStatus == 'activado' &&
+                !driver.the38EstaBloqueado) ...[
+
+              const SizedBox(height: 20),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    _mostrarRegistroPagoSuscripcion(driver);
+                  },
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Registrar pago de suscripción'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).primaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _mostrarRegistroPagoSuscripcion(Driver driver) async {
+    final formularioKey = GlobalKey<FormState>();
+
+    final valorController = TextEditingController();
+    final comprobanteController = TextEditingController();
+
+    String medioPago = 'nequi';
+
+    final ahora = DateTime.now().toUtc().subtract(
+      const Duration(hours: 5),
+    );
+
+    DateTime fechaPago = DateTime(
+      ahora.year,
+      ahora.month,
+      ahora.day,
+    );
+
+    TimeOfDay horaPago = TimeOfDay(
+      hour: ahora.hour,
+      minute: ahora.minute,
+    );
+
+    bool registrando = false;
+    String? mensajeError;
+
+    bool consultando = true;
+    bool pagoDisponible = false;
+
+    int valorSuscripcion = 0;
+    int creditoDisponible = 0;
+    int creditoAplicado = 0;
+    int valorAPagar = 0;
+
+    String tipoSuscripcion = '';
+    String? errorConsulta;
+
+    Future<void> consultarPago() async {
+      consultando = true;
+      pagoDisponible = false;
+      errorConsulta = null;
+      valorController.clear();
+
+      try {
+        final fechaRealPago = DateTime.utc(
+          fechaPago.year,
+          fechaPago.month,
+          fechaPago.day,
+          horaPago.hour,
+          horaPago.minute,
+        ).add(const Duration(hours: 5));
+
+        final respuesta = await _functions
+            .httpsCallable('registrarPagoManualSuscripcion')
+            .call({
+          'conductorId': driver.id,
+          'fechaPago': fechaRealPago.toIso8601String(),
+          'soloConsultar': true,
+        });
+
+        final datos = respuesta.data;
+
+        pagoDisponible = datos['disponible'] == true;
+
+        valorSuscripcion =
+            (datos['valorSuscripcion'] as num).toInt();
+
+        creditoDisponible =
+            (datos['creditoDisponible'] as num).toInt();
+
+        creditoAplicado =
+            (datos['creditoAplicado'] as num).toInt();
+
+        valorAPagar =
+            (datos['valorAPagar'] as num).toInt();
+
+        tipoSuscripcion = datos['tipo'] == 'promocion'
+            ? 'Promoción'
+            : 'Mensual';
+
+        errorConsulta = datos['mensaje'] as String?;
+
+        if (pagoDisponible) {
+          valorController.text = valorAPagar.toString();
+        }
+
+      } on FirebaseFunctionsException catch (e) {
+        errorConsulta = e.message ??
+            'No fue posible consultar la suscripción.';
+      } catch (e) {
+        errorConsulta =
+        'No fue posible consultar el valor a pagar.';
+      } finally {
+        consultando = false;
+      }
+    }
+
+    try {
+      await consultarPago();
+
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return PopScope(
+                canPop: !registrando && !consultando,
+                child: AlertDialog(
+                  title: const Text(
+                    'Registrar pago de suscripción',
+                  ),
+                  content: SizedBox(
+                    width: 450,
+                    child: SingleChildScrollView(
+                      child: Form(
+                        key: formularioKey,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${driver.the01Nombres} '
+                                  '${driver.the02Apellidos}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                              ),
+                            ),
+
+                            const SizedBox(height: 8),
+
+                            const Divider(height: 24),
+
+                            if (consultando)
+                              const Center(
+                                child: CircularProgressIndicator(),
+                              )
+                            else if (errorConsulta != null)
+                              Text(
+                                errorConsulta!,
+                                style: const TextStyle(
+                                  color: Colors.orange,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            else ...[
+                                _buildInfoRowHorizontal(
+                                  'Tipo de suscripción',
+                                  tipoSuscripcion,
+                                ),
+
+                                _buildInfoRowHorizontal(
+                                  'Valor de la suscripción',
+                                  _formatearNumero(valorSuscripcion),
+                                ),
+
+                                _buildInfoRowHorizontal(
+                                  'Crédito disponible',
+                                  _formatearNumero(creditoDisponible),
+                                ),
+
+                                _buildInfoRowHorizontal(
+                                  'Crédito aplicado',
+                                  _formatearNumero(creditoAplicado),
+                                ),
+
+                                const Divider(),
+
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Total a pagar',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatearNumero(valorAPagar),
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        color: Colors.green,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+
+                            const Divider(height: 30),
+
+                            DropdownButtonFormField<String>(
+                              value: medioPago,
+                              decoration: const InputDecoration(
+                                labelText: 'Medio de pago',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'nequi',
+                                  child: Text('Nequi'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'efectivo',
+                                  child: Text('Efectivo'),
+                                ),
+                              ],
+                              onChanged: registrando
+                                  ? null
+                                  : (valor) {
+                                if (valor != null) {
+                                  setDialogState(() {
+                                    medioPago = valor;
+                                  });
+                                }
+                              },
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            TextFormField(
+                              controller: valorController,
+                              enabled: !registrando,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Valor recibido',
+                                prefixText: '\$ ',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: (valor) {
+                                final monto = int.tryParse(
+                                  valor?.trim() ?? '',
+                                );
+
+                                if (monto == null || monto <= 0) {
+                                  return 'Ingresa un valor válido';
+                                }
+
+                                if (monto != valorAPagar) {
+                                  return 'El valor debe coincidir con el total a pagar';
+                                }
+
+                                return null;
+                              },
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            TextFormField(
+                              controller: comprobanteController,
+                              enabled: !registrando,
+                              maxLength: 100,
+                              decoration: InputDecoration(
+                                labelText: medioPago == 'nequi'
+                                    ? 'Referencia del comprobante'
+                                    : 'Número de recibo',
+                                border: const OutlineInputBorder(),
+                              ),
+                              validator: (valor) {
+                                if (valor == null ||
+                                    valor.trim().isEmpty) {
+                                  return 'Este campo es obligatorio';
+                                }
+
+                                return null;
+                              },
+                            ),
+
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(
+                                Icons.calendar_today,
+                              ),
+                              title: const Text('Fecha real del pago'),
+                              subtitle: Text(
+                                DateFormat('dd/MM/yyyy')
+                                    .format(fechaPago),
+                              ),
+                              onTap: registrando || consultando
+                                  ? null
+                                  : () async {
+                                final seleccion =
+                                await showDatePicker(
+                                  context: context,
+                                  initialDate: fechaPago,
+                                  firstDate: DateTime(2026, 11, 28),
+                                  lastDate: DateTime(
+                                    ahora.year,
+                                    ahora.month,
+                                    ahora.day,
+                                  ),
+                                );
+
+                                if (seleccion != null &&
+                                    context.mounted) {
+                                  setDialogState(() {
+                                    fechaPago = seleccion;
+                                    consultando = true;
+                                  });
+
+                                  await consultarPago();
+
+                                  if (!context.mounted) return;
+
+                                  setDialogState(() {});
+                                }
+                              },
+                            ),
+
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.access_time),
+                              title: const Text('Hora del pago'),
+                              subtitle: Text(
+                                horaPago.format(context),
+                              ),
+                              onTap: registrando || consultando
+                                  ? null
+                                  : () async {
+                                final seleccion =
+                                await showTimePicker(
+                                  context: context,
+                                  initialTime: horaPago,
+                                );
+
+                                if (seleccion != null &&
+                                    context.mounted) {
+                                  setDialogState(() {
+                                    horaPago = seleccion;
+                                    consultando = true;
+                                  });
+
+                                  await consultarPago();
+
+                                  if (!context.mounted) return;
+
+                                  setDialogState(() {});
+                                }
+                              },
+                            ),
+
+                            const Divider(),
+
+                            const Text(
+                              'Verifica que el dinero haya sido recibido '
+                                  'antes de registrar el pago. '
+                                  'El sistema calculará el crédito aplicado '
+                                  'y la vigencia correspondiente.',
+                              style: TextStyle(fontSize: 13),
+                            ),
+
+                            if (mensajeError != null) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                mensajeError!,
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: registrando || consultando
+                          ? null
+                          : () => Navigator.pop(dialogContext),
+                      child: const Text('Cancelar'),
+                    ),
+
+                    ElevatedButton(
+                      onPressed: registrando || consultando || !pagoDisponible
+                          ? null
+                          : () async {
+                        if (!formularioKey.currentState!
+                            .validate()) {
+                          return;
+                        }
+
+                        final fechaRealPago = DateTime.utc(
+                          fechaPago.year,
+                          fechaPago.month,
+                          fechaPago.day,
+                          horaPago.hour,
+                          horaPago.minute,
+                        ).add(const Duration(hours: 5));
+
+                        if (fechaRealPago.isAfter(
+                          DateTime.now().toUtc(),
+                        )) {
+                          setDialogState(() {
+                            mensajeError =
+                            'La fecha del pago no puede '
+                                'ser futura.';
+                          });
+                          return;
+                        }
+
+                        setDialogState(() {
+                          registrando = true;
+                          mensajeError = null;
+                        });
+
+                        try {
+                          final respuesta = await _functions
+                              .httpsCallable(
+                            'registrarPagoManualSuscripcion',
+                          )
+                              .call({
+                            'conductorId': driver.id,
+                            'medioPago': medioPago,
+                            'referenciaComprobante':
+                            comprobanteController.text.trim(),
+                            'valorPagado': int.parse(
+                              valorController.text.trim(),
+                            ),
+                            'fechaPago':
+                            fechaRealPago.toIso8601String(),
+                          });
+
+                          if (respuesta.data['aplicado'] != true) {
+                            throw Exception(
+                              'El pago no fue aplicado.',
+                            );
+                          }
+
+                          if (!dialogContext.mounted) return;
+
+                          final yaAplicado =
+                              respuesta.data['yaAplicado'] == true;
+
+                          Navigator.pop(dialogContext);
+
+                          if (!mounted) return;
+
+                          ScaffoldMessenger.of(this.context)
+                              .showSnackBar(
+                            SnackBar(
+                              backgroundColor: Colors.green,
+                              content: Text(
+                                yaAplicado
+                                    ? 'Este pago ya estaba registrado.'
+                                    : 'Pago registrado correctamente.',
+                              ),
+                            ),
+                          );
+                        } on FirebaseFunctionsException catch (e) {
+                          if (!dialogContext.mounted) return;
+
+                          setDialogState(() {
+                            registrando = false;
+                            mensajeError = e.message ??
+                                'No fue posible registrar el pago.';
+                          });
+                        } catch (e) {
+                          if (!dialogContext.mounted) return;
+
+                          setDialogState(() {
+                            registrando = false;
+                            mensajeError =
+                            'No se pudo confirmar el registro.';
+                          });
+                        }
+                      },
+                      child: registrando
+                          ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                          : const Text('Registrar pago'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      valorController.dispose();
+      comprobanteController.dispose();
+    }
   }
 
   Widget _buildBloqueadoBanner(bool isMobile) {
