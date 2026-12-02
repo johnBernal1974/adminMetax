@@ -58,7 +58,6 @@ class Driver {
   bool fotoPerfilTomada;
 
   String vehiculoActivoId;
-  String placaActiva;
 
   String? the10FechaRegistroString;
 
@@ -126,7 +125,6 @@ class Driver {
     required this.tecnoVigencia,
     required this.fotoPerfilTomada,
     required this.vehiculoActivoId,
-    required this.placaActiva,
     required this.the10FechaRegistroString,
     required this.revisionEstado,
     required this.revisionComentario,
@@ -210,7 +208,6 @@ class Driver {
       json["tecno_vigencia"] ?? '',
       fotoPerfilTomada: json["foto_perfil_tomada"] ?? false,
       vehiculoActivoId: json["vehiculoActivoId"] ?? '',
-      placaActiva: json["placaActiva"] ?? '',
       revisionEstado:
       json["revision_estado"] ?? '',
 
@@ -295,7 +292,6 @@ class Driver {
     tecnoVigencia,
     "foto_perfil_tomada": fotoPerfilTomada,
     "vehiculoActivoId": vehiculoActivoId,
-    "placaActiva": placaActiva,
     "revision_estado": revisionEstado,
     "revision_comentario": revisionComentario,
     "revision_fecha": revisionFecha,

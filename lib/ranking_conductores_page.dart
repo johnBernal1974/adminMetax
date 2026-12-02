@@ -120,19 +120,9 @@ class RankingConductoresPage extends StatelessWidget {
                         (data['image'] ?? '').toString().trim();
 
                         // PLACA DEL VEHÍCULO ACTIVO
-                        final vehiculoActivo =
-                        (data['vehiculoActivoId'] ?? '')
+                        final placa = (data['vehiculoActivoId'] ?? '')
                             .toString()
                             .trim();
-
-                        final placaAnterior =
-                        (data['placaActiva'] ?? '')
-                            .toString()
-                            .trim();
-
-                        final placa = vehiculoActivo.isNotEmpty
-                            ? vehiculoActivo
-                            : placaAnterior;
 
                         // VIAJES ACUMULADOS
                         final viajes =

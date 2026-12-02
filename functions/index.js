@@ -377,7 +377,6 @@ exports.activarConductorConPrueba = onCall(
         const operador = operadorSnap.data();
         const conductor = conductorSnap.data();
         const vehiculoDoc = vehiculosSnap.docs[0];
-        const vehiculo = vehiculoDoc.data();
 
         const ahora = new Date();
 
@@ -417,7 +416,6 @@ exports.activarConductorConPrueba = onCall(
           "11_Esta_activado": true,
           "38_Esta_bloqueado": false,
           "vehiculoActivoId": vehiculoDoc.id,
-          "placaActiva": vehiculo["18_Placa"],
           "13_Nombre_Activador":
             `${operador["01_Nombres"] || "Nombre"} ` +
             `${operador["02_Apellidos"] || "Apellido"}`,
