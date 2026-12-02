@@ -16,7 +16,7 @@ class RoutePermissions {
       'operador1',
     },
 
-    'historial_viajes_page': {'operadorFull' , 'operador1', 'operador2'},
+    'historial_viajes_page': {'operadorFull' , 'operador1', 'operador2', 'contador'},
 
     'detalle_vehiculo_page': {'operadorFull', 'operador1'},
     'campanas_whatsapp_page': {'operadorFull'},
@@ -26,7 +26,9 @@ class RoutePermissions {
     'map_drivers_admin_page': {'operadorFull', 'operadorSeguimientoMap', 'operador1', 'operador2'},
 
     // recargas
-    'recarga_info_page': {'operadorFull', 'adminRecargas' , 'contador'},
+    'recarga_info_page': {'operadorFull'},
+
+    'suscripciones_admin_page': {'operadorFull', 'adminRecargas', 'contador'},
 
     /// 🔥 portería
     'registro_porteria_page': {'operadorFull', 'operador_bases'},

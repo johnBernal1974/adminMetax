@@ -304,3 +304,748 @@ exports.enviarPlantillaConductores = onCall(
     }
   }
 );
+
+exports.activarConductorConPrueba = onCall(
+  { region: "us-central1" },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Debe iniciar sesión."
+      );
+    }
+
+    const conductorId = request.data?.conductorId;
+
+    if (
+      typeof conductorId !== "string" ||
+      !conductorId.trim() ||
+      conductorId.includes("/")
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Conductor inválido."
+      );
+    }
+
+    const db = admin.firestore();
+    const operadorRef = db.collection("Operadores")
+      .doc(request.auth.uid);
+
+    const conductorRef = db.collection("Drivers")
+      .doc(conductorId);
+
+    const configRef = db.collection("Prices")
+      .doc("suscripciones");
+
+    const vehiculosQuery = conductorRef
+      .collection("vehiculos")
+      .where("estado_documentos", "==", "aprobado")
+      .limit(1);
+
+    try {
+      const resultado = await db.runTransaction(async (tx) => {
+        const operadorSnap = await tx.get(operadorRef);
+        const conductorSnap = await tx.get(conductorRef);
+        const configSnap = await tx.get(configRef);
+        const vehiculosSnap = await tx.get(vehiculosQuery);
+
+        if (
+          !operadorSnap.exists ||
+          operadorSnap.data().activo !== true
+        ) {
+          throw new HttpsError(
+            "permission-denied",
+            "Operador no autorizado."
+          );
+        }
+
+        if (!conductorSnap.exists) {
+          throw new HttpsError(
+            "not-found",
+            "Conductor no encontrado."
+          );
+        }
+
+        if (vehiculosSnap.empty) {
+          throw new HttpsError(
+            "failed-precondition",
+            "No hay vehículos aprobados."
+          );
+        }
+
+        const operador = operadorSnap.data();
+        const conductor = conductorSnap.data();
+        const vehiculoDoc = vehiculosSnap.docs[0];
+        const vehiculo = vehiculoDoc.data();
+
+        const ahora = new Date();
+
+        // Fecha y hora de Colombia.
+        const colombia = new Date(
+          ahora.getTime() - 5 * 60 * 60 * 1000
+        );
+
+        const meses = [
+          "enero", "febrero", "marzo", "abril",
+          "mayo", "junio", "julio", "agosto",
+          "septiembre", "octubre", "noviembre",
+          "diciembre"
+        ];
+
+        const dosDigitos = (valor) =>
+          String(valor).padStart(2, "0");
+
+        const fechaActivacion =
+          `${colombia.getUTCDate()} de ` +
+          `${meses[colombia.getUTCMonth()]}/` +
+          `${colombia.getUTCFullYear()} - ` +
+          `${dosDigitos(colombia.getUTCHours())}:` +
+          `${dosDigitos(colombia.getUTCMinutes())}:` +
+          `${dosDigitos(colombia.getUTCSeconds())}`;
+
+        const primeraActivacion =
+          conductor["11_Esta_activado"] === false &&
+          conductor["Verificacion_Status"] !== "activado" &&
+          !conductor["12_Fecha_Activacion"] &&
+          !conductor["13_Nombre_Activador"];
+
+        const suscripcion = conductor.suscripcion || {};
+
+        const data = {
+          "Verificacion_Status": "activado",
+          "11_Esta_activado": true,
+          "38_Esta_bloqueado": false,
+          "vehiculoActivoId": vehiculoDoc.id,
+          "placaActiva": vehiculo["18_Placa"],
+          "13_Nombre_Activador":
+            `${operador["01_Nombres"] || "Nombre"} ` +
+            `${operador["02_Apellidos"] || "Apellido"}`,
+          "12_Fecha_Activacion": fechaActivacion
+        };
+
+        let pruebaAsignada = false;
+
+        if (
+          primeraActivacion &&
+          suscripcion.prueba_utilizada !== true &&
+          !suscripcion.vigente_hasta
+        ) {
+          const config = configSnap.data();
+
+          if (
+            !configSnap.exists ||
+            config.habilitado !== true ||
+            !Number.isInteger(config.dias_prueba) ||
+            config.dias_prueba <= 0
+          ) {
+            throw new HttpsError(
+              "failed-precondition",
+              "Configuración de prueba no disponible."
+            );
+          }
+
+          // Inicio del día calendario en Colombia.
+          const inicio = new Date(Date.UTC(
+            colombia.getUTCFullYear(),
+            colombia.getUTCMonth(),
+            colombia.getUTCDate(),
+            5, 0, 0
+          ));
+
+          // Vencimiento exclusivo.
+          const fin = new Date(
+            inicio.getTime() +
+            config.dias_prueba * 24 * 60 * 60 * 1000
+          );
+
+          data.suscripcion = {
+            ...suscripcion,
+            vigente_desde:
+              admin.firestore.Timestamp.fromDate(inicio),
+            vigente_hasta:
+              admin.firestore.Timestamp.fromDate(fin),
+            tipo_vigencia: "prueba",
+            prueba_utilizada: true,
+            promocion_utilizada:
+              suscripcion.promocion_utilizada === true,
+            actualizado_en:
+              admin.firestore.FieldValue.serverTimestamp()
+          };
+
+          pruebaAsignada = true;
+        }
+
+        tx.update(conductorRef, data);
+
+        return {
+          activado: true,
+          pruebaAsignada
+        };
+      });
+
+      console.log("[ACTIVACION_CONDUCTOR]", resultado);
+
+      return resultado;
+
+    } catch (error) {
+      console.error(
+        "[ACTIVACION_CONDUCTOR] Error:",
+        error
+      );
+
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible activar el conductor."
+      );
+    }
+  }
+);
+
+exports.registrarPagoManualSuscripcion = onCall(
+  { region: "us-central1" },
+  async (request) => {
+
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Debe iniciar sesión."
+      );
+    }
+
+    const {
+      conductorId,
+      medioPago,
+      referenciaComprobante,
+      valorPagado,
+      fechaPago,
+      soloConsultar = false,
+    } = request.data || {};
+
+    if (
+      typeof conductorId !== "string" ||
+      !conductorId.trim() ||
+      conductorId.includes("/") ||
+      typeof fechaPago !== "string" ||
+      typeof soloConsultar !== "boolean" ||
+      (
+        !soloConsultar &&
+        (
+          !["nequi", "efectivo"].includes(medioPago) ||
+          typeof referenciaComprobante !== "string" ||
+          !referenciaComprobante.trim() ||
+          referenciaComprobante.length > 100 ||
+          !Number.isSafeInteger(valorPagado) ||
+          valorPagado <= 0
+        )
+      )
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Datos del pago inválidos."
+      );
+    }
+
+    const ahora = new Date();
+    const fechaRealPago = new Date(fechaPago);
+
+    if (
+      !Number.isFinite(fechaRealPago.getTime()) ||
+      fechaRealPago > ahora
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Fecha de pago inválida."
+      );
+    }
+
+    const db = admin.firestore();
+    const crypto = require("crypto");
+
+    const comprobante = soloConsultar
+      ? ""
+      : referenciaComprobante.trim().toUpperCase();
+
+    // Una misma referencia no puede aplicarse dos veces.
+    const identificador = crypto
+      .createHash("sha256")
+      .update(`${medioPago}:${comprobante}`)
+      .digest("hex");
+
+    const referencia = `manual_${identificador}`;
+
+    const operadorRef = db.collection("Operadores")
+      .doc(request.auth.uid);
+
+    const conductorRef = db.collection("Drivers")
+      .doc(conductorId);
+
+    const configRef = db.collection("Prices")
+      .doc("suscripciones");
+
+    const ordenRef = db.collection("suscripciones_pagos")
+      .doc(referencia);
+
+    const DIA_MS = 86400000;
+    const COLOMBIA_MS = 5 * 3600000;
+
+    const diaColombia = fecha =>
+      Math.floor(
+        (fecha.getTime() - COLOMBIA_MS) / DIA_MS
+      );
+
+    try {
+
+      const resultado = await db.runTransaction(async (tx) => {
+
+        const [
+          operadorSnap,
+          conductorSnap,
+          configSnap,
+          ordenSnap,
+        ] = await Promise.all([
+          tx.get(operadorRef),
+          tx.get(conductorRef),
+          tx.get(configRef),
+          tx.get(ordenRef),
+        ]);
+
+        // Validar permisos del operador.
+        const operador = operadorSnap.data();
+
+        if (
+          !operadorSnap.exists ||
+          operador.activo !== true ||
+          !["Master", "Recarga Carros"].includes(
+            operador["20_Rol"]
+          )
+        ) {
+          throw new HttpsError(
+            "permission-denied",
+            "Operador no autorizado para registrar pagos."
+          );
+        }
+
+        // Evitar aplicar nuevamente un comprobante.
+        if (!soloConsultar && ordenSnap.exists) {
+
+          const anterior = ordenSnap.data();
+
+          if (
+            anterior.estado === "aplicado" &&
+            anterior.conductor_id === conductorId &&
+            anterior.valor_pagado === valorPagado &&
+            anterior.pagado_en?.toMillis() ===
+              fechaRealPago.getTime()
+          ) {
+            return {
+              aplicado: true,
+              yaAplicado: true,
+              referencia,
+            };
+          }
+
+          throw new HttpsError(
+            "already-exists",
+            "Este comprobante ya fue registrado."
+          );
+        }
+
+        if (!conductorSnap.exists || !configSnap.exists) {
+          throw new HttpsError(
+            "not-found",
+            "Información de suscripción no disponible."
+          );
+        }
+
+        const conductor = conductorSnap.data();
+        const config = configSnap.data();
+
+        if (
+          config.habilitado !== true ||
+          conductor.Verificacion_Status !== "activado" ||
+          conductor["38_Esta_bloqueado"] === true
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Suscripción no disponible."
+          );
+        }
+
+        const suscripcion = conductor.suscripcion || {};
+        const promo = config.promocion_lanzamiento;
+
+        // No aplicar pagos anteriores a otro pago ya registrado.
+        if (suscripcion.ultimo_pago_id) {
+
+          const ultimoPagoRef = db
+            .collection("suscripciones_pagos")
+            .doc(suscripcion.ultimo_pago_id);
+
+          const ultimoPagoSnap = await tx.get(ultimoPagoRef);
+
+          if (!ultimoPagoSnap.exists) {
+            throw new HttpsError(
+              "failed-precondition",
+              "No se pudo verificar el último pago."
+            );
+          }
+
+          const ultimoPago = ultimoPagoSnap.data();
+
+          if (
+            ultimoPago.pagado_en &&
+            fechaRealPago.getTime() <
+              ultimoPago.pagado_en.toMillis()
+          ) {
+            throw new HttpsError(
+              "failed-precondition",
+              "Existe un pago posterior ya aplicado."
+            );
+          }
+        }
+
+        // Determinar modalidad según la fecha real del pago.
+        const esPromocion =
+          !!promo &&
+          fechaRealPago >= promo.desde.toDate() &&
+          fechaRealPago < promo.hasta.toDate();
+
+        let valorSuscripcion;
+        let vigenteHastaPromocion = null;
+
+        const diasServicio = config.duracion_dias;
+
+        if (esPromocion) {
+
+          if (
+            promo.habilitada !== true ||
+            suscripcion.promocion_utilizada === true ||
+            fechaRealPago >= promo.vigente_hasta.toDate()
+          ) {
+            throw new HttpsError(
+              "failed-precondition",
+              "Promoción no disponible."
+            );
+          }
+
+          valorSuscripcion = promo.valor;
+          vigenteHastaPromocion = promo.vigente_hasta;
+
+        } else {
+
+          const tarifas = (config.tarifas || [])
+            .filter(t => t.desde.toDate() <= fechaRealPago)
+            .sort((a, b) =>
+              b.desde.toMillis() - a.desde.toMillis()
+            );
+
+          if (tarifas.length === 0) {
+            throw new HttpsError(
+              "failed-precondition",
+              "No existe una tarifa para la fecha del pago."
+            );
+          }
+
+          valorSuscripcion = tarifas[0].valor;
+
+          if (suscripcion.vigente_hasta) {
+
+            const hasta = suscripcion.vigente_hasta.toDate();
+
+            const diasRestantes =
+              diaColombia(hasta) -
+              diaColombia(fechaRealPago);
+
+            if (
+              hasta > fechaRealPago &&
+              diasRestantes >
+                config.dias_anticipacion_renovacion
+            ) {
+              throw new HttpsError(
+                "failed-precondition",
+                "El conductor todavía no podía renovar."
+              );
+            }
+          }
+        }
+
+        if (
+          !Number.isSafeInteger(valorSuscripcion) ||
+          valorSuscripcion <= 0 ||
+          !Number.isSafeInteger(diasServicio) ||
+          diasServicio <= 0
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Configuración de suscripción inválida."
+          );
+        }
+
+        // Aplicar las mismas reglas de crédito que Wompi.
+        const saldo = conductor["32_Saldo_Recarga"] ?? 0;
+
+        if (!Number.isSafeInteger(saldo)) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Crédito inválido."
+          );
+        }
+
+        const creditoDisponible = Math.max(0, saldo);
+
+        const creditoAplicado =
+          creditoDisponible >= valorSuscripcion
+            ? valorSuscripcion
+            : Math.min(
+                creditoDisponible,
+                Math.max(0, valorSuscripcion - 3000)
+              );
+
+        const valorPendiente =
+          valorSuscripcion - creditoAplicado;
+
+          if (soloConsultar) {
+            return {
+              disponible: valorPendiente > 0,
+              tipo: esPromocion ? "promocion" : "mensual",
+              valorSuscripcion,
+              creditoDisponible,
+              creditoAplicado,
+              valorAPagar: valorPendiente,
+              mensaje: valorPendiente === 0
+                ? "El conductor puede pagar completamente con su crédito."
+                : null,
+            };
+          }
+
+        if (valorPagado !== valorPendiente) {
+          throw new HttpsError(
+            "failed-precondition",
+            `El valor esperado del pago es $${valorPendiente}.`
+          );
+        }
+
+        const saldoRestante = saldo - creditoAplicado;
+
+        // Calcular vigencia en días calendario de Colombia.
+        const inicioDiaPago =
+          diaColombia(fechaRealPago) * DIA_MS +
+          COLOMBIA_MS;
+
+        let inicio = inicioDiaPago;
+        let fin;
+
+        if (esPromocion) {
+
+          fin = vigenteHastaPromocion.toMillis();
+
+        } else {
+
+          const vencimientoActual =
+            suscripcion.vigente_hasta?.toMillis() ?? 0;
+
+          inicio = Math.max(
+            inicioDiaPago,
+            vencimientoActual
+          );
+
+          fin = inicio + diasServicio * DIA_MS;
+        }
+
+        if (
+          fin <= inicio ||
+          fin <= fechaRealPago.getTime()
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Vigencia de suscripción inválida."
+          );
+        }
+
+        const vigencia = {
+          vigente_desde:
+            admin.firestore.Timestamp.fromMillis(inicio),
+
+          vigente_hasta:
+            admin.firestore.Timestamp.fromMillis(fin),
+        };
+
+        const conservarInicio =
+          !esPromocion &&
+          suscripcion.vigente_desde &&
+          suscripcion.vigente_hasta &&
+          suscripcion.vigente_hasta.toMillis() >
+            fechaRealPago.getTime();
+
+        // Revisar si existe una orden pendiente de Wompi.
+        let ordenPendienteRef = null;
+
+        if (conductor.suscripcion_pago_pendiente) {
+
+          const pendienteRef = db
+            .collection("suscripciones_pagos")
+            .doc(conductor.suscripcion_pago_pendiente);
+
+          const pendienteSnap = await tx.get(pendienteRef);
+
+          if (pendienteSnap.exists) {
+
+            const pendiente = pendienteSnap.data();
+
+            if (pendiente.conductor_id !== conductorId) {
+              throw new HttpsError(
+                "failed-precondition",
+                "Orden pendiente inconsistente."
+              );
+            }
+
+            if (pendiente.estado === "pendiente") {
+              ordenPendienteRef = pendienteRef;
+            }
+          }
+        }
+
+        const timestamp =
+          admin.firestore.FieldValue.serverTimestamp();
+
+        const nuevaSuscripcion = {
+          ...suscripcion,
+
+          vigente_desde: conservarInicio
+            ? suscripcion.vigente_desde
+            : vigencia.vigente_desde,
+
+          vigente_hasta: vigencia.vigente_hasta,
+
+          tipo_vigencia:
+            esPromocion ? "promocion" : "mensual",
+
+          promocion_utilizada:
+            esPromocion ||
+            suscripcion.promocion_utilizada === true,
+
+          ultimo_pago_id: referencia,
+
+          actualizado_en: timestamp,
+        };
+
+        // Sustituir la orden pendiente anterior.
+        if (ordenPendienteRef) {
+
+          tx.update(ordenPendienteRef, {
+            estado: "sustituido",
+            sustituido_por: referencia,
+            sustituido_en: timestamp,
+          });
+        }
+
+        // Actualizar suscripción y crédito del conductor.
+        tx.update(conductorRef, {
+
+          "32_Saldo_Recarga": saldoRestante,
+
+          suscripcion: nuevaSuscripcion,
+
+          suscripcion_pago_pendiente:
+            admin.firestore.FieldValue.delete(),
+        });
+
+        // Registrar en el mismo historial de suscripciones.
+        tx.create(ordenRef, {
+
+          conductor_id: conductorId,
+
+          referencia,
+
+          tipo: esPromocion ? "promocion" : "mensual",
+
+          valor_suscripcion: valorSuscripcion,
+
+          credito_aplicado: creditoAplicado,
+
+          credito_restante: saldoRestante,
+
+          valor_pendiente: valorPendiente,
+
+          valor_pagado: valorPagado,
+
+          dias_servicio:
+            esPromocion ? null : diasServicio,
+
+          vigente_hasta_promocion:
+            vigenteHastaPromocion,
+
+          limite_pago_promocion:
+            esPromocion ? promo.hasta : null,
+
+          estado: "aplicado",
+
+          medio_pago: medioPago,
+
+          wompi_transaction_id: null,
+
+          referencia_comprobante: comprobante,
+
+          operador_id: request.auth.uid,
+
+          operador_nombre:
+            `${operador["01_Nombres"] || ""} ` +
+            `${operador["02_Apellidos"] || ""}`,
+
+          operador_rol: operador["20_Rol"],
+
+          vigencia_anterior:
+            suscripcion.vigente_hasta ?? null,
+
+          vigencia_otorgada: vigencia,
+
+          creado_en: timestamp,
+
+          pagado_en:
+            admin.firestore.Timestamp.fromDate(fechaRealPago),
+
+          aplicado_en: timestamp,
+        });
+
+        return {
+          aplicado: true,
+          yaAplicado: false,
+          referencia,
+          valorPagado,
+          creditoAplicado,
+          saldoRestante,
+          vigenteHasta: fin,
+        };
+
+      });
+
+      console.log(
+        "[PAGO_MANUAL_SUSCRIPCION]",
+        resultado
+      );
+
+      return resultado;
+
+    } catch (error) {
+
+      console.error(
+        "[PAGO_MANUAL_SUSCRIPCION] Error:",
+        error.message
+      );
+
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible registrar el pago."
+      );
+    }
+  }
+);

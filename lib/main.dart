@@ -21,6 +21,7 @@ import 'Pages/PricesPage/prices_page.dart';
 import 'Pages/SinPermisos/sin_permisos_page.dart';
 import 'Pages/SingUp_page/View/singUp_page.dart';
 import 'Pages/Splash/splash.dart';
+import 'Pages/Suscripciones/suscripciones_admin_page.dart';
 import 'Pages/UsuariosPage/usuarios_page.dart';
 import 'Pages/adminMapDriversPage/adminMapDriversPage.dart';
 import 'Pages/bonos_admin_page/bonos_admin_page.dart';
@@ -162,6 +163,7 @@ class MyApp extends StatelessWidget {
           if (name == 'antecedentes_page') return _guardedRoute(const Paginaantecedentes(), settings);
           if (name == 'prices_page') return _guardedRoute(const PricesPage(), settings);
           if (name == 'recarga_info_page') return _guardedRoute(const AdminTransaccionesPage(), settings);
+          if (name == 'suscripciones_admin_page') return _guardedRoute(const SuscripcionesAdminPage(), settings);
           if (name == 'historial_viajes_page') return _guardedRoute(const TravelHistoryPage(), settings);
           if (name == 'map_drivers_admin_page') return _guardedRoute(const AdminDriversMapPage(), settings);
           if (name == 'registro_porteria_page') return _guardedRoute(const RegistroPorteriaPage(), settings);

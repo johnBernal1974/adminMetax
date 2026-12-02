@@ -931,16 +931,38 @@ class _AdminTransaccionesPageState extends State<AdminTransaccionesPage> {
                     DataColumn(label: Text("Referencia", style: TextStyle(fontSize: 12))),
                   ],
                   rows: transacciones.map((transaction) {
-                    var fecha = (transaction["createdAt"] as Timestamp).toDate();
-                    var formattedDate = DateFormat("d 'de' MMMM 'de' y, HH:mm", 'es_CO').format(fecha);
-                    var amount = (transaction["amount"] as num).toDouble();
-                    var estado = transaction["status"];
-                    var paymentMethod = transaction["paymentMethod"] ?? "Desconocido";
-                    var userId = transaction["userId"];
-                    var transactionId = transaction["transactionId"];
-                    var saldoAnterior = (transaction["saldo_anterior"] as num).toDouble();
-                    var saldoFinal = estado == "APPROVED" ? saldoAnterior + amount : saldoAnterior;
-                    var formattedAmount = "\$${NumberFormat("#,###", "es_CO").format(amount)}";
+                    final datos = transaction.data() as Map<String, dynamic>;
+
+                    var fecha = (datos["createdAt"] as Timestamp).toDate();
+
+                    var formattedDate = DateFormat(
+                      "d 'de' MMMM 'de' y, HH:mm",
+                      'es_CO',
+                    ).format(fecha);
+
+                    var amount = (datos["amount"] as num).toDouble();
+
+                    var estado = datos["status"]?.toString() ?? "Desconocido";
+
+                    var paymentMethod =
+                        datos["paymentMethod"]?.toString() ?? "Desconocido";
+
+                    var userId = datos["userId"]?.toString() ?? "";
+
+                    var transactionId =
+                        datos["transactionId"]?.toString() ?? transaction.id;
+
+                    var saldoAnterior =
+                    (datos["saldo_anterior"] as num?)?.toDouble();
+
+                    var saldoFinal = saldoAnterior == null
+                        ? null
+                        : estado == "APPROVED"
+                        ? saldoAnterior + amount
+                        : saldoAnterior;
+
+                    var formattedAmount =
+                        "\$${NumberFormat("#,###", "es_CO").format(amount)}";
 
                     return DataRow(cells: [
                       DataCell(Text(formattedDate, style: const TextStyle(fontSize: 10))),
@@ -952,8 +974,14 @@ class _AdminTransaccionesPageState extends State<AdminTransaccionesPage> {
                         },
                       )),
 
-                      DataCell(Text("\$${NumberFormat("#,###", "es_CO").format(saldoAnterior)}",
-                          style: const TextStyle(fontSize: 11))),
+                      DataCell(
+                        Text(
+                          saldoAnterior == null
+                              ? "No disponible"
+                              : "\$${NumberFormat("#,###", "es_CO").format(saldoAnterior)}",
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
 
                       DataCell(
                         estado == "DECLINED"
@@ -963,8 +991,14 @@ class _AdminTransaccionesPageState extends State<AdminTransaccionesPage> {
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
                       ),
 
-                      DataCell(Text("\$${NumberFormat("#,###", "es_CO").format(saldoFinal)}",
-                          style: const TextStyle(fontSize: 11))),
+                      DataCell(
+                        Text(
+                          saldoFinal == null
+                              ? "No disponible"
+                              : "\$${NumberFormat("#,###", "es_CO").format(saldoFinal)}",
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
 
                       DataCell(Text(paymentMethod, style: const TextStyle(fontSize: 10))),
 
@@ -1004,16 +1038,38 @@ class _AdminTransaccionesPageState extends State<AdminTransaccionesPage> {
 
   /// **🔹 Construye una tarjeta en Móvil**
   Widget _buildTransactionCard(QueryDocumentSnapshot transaction) {
-    var fecha = (transaction["createdAt"] as Timestamp).toDate();
-    var formattedDate = DateFormat("d 'de' MMMM 'de' y, HH:mm", 'es_CO').format(fecha);
-    var amount = (transaction["amount"] as num).toDouble();
-    var estado = transaction["status"];
-    var paymentMethod = transaction["paymentMethod"] ?? "Desconocido";
-    var userId = transaction["userId"];
-    var transaccionId = transaction["transactionId"];
-    var saldoAnterior = (transaction["saldo_anterior"] as num).toDouble();
-    var saldoFinal = estado == "APPROVED" ? saldoAnterior + amount : saldoAnterior;
-    var formattedAmount = "\$${NumberFormat("#,###", "es_CO").format(amount)}";
+    final datos = transaction.data() as Map<String, dynamic>;
+
+    var fecha = (datos["createdAt"] as Timestamp).toDate();
+
+    var formattedDate = DateFormat(
+      "d 'de' MMMM 'de' y, HH:mm",
+      'es_CO',
+    ).format(fecha);
+
+    var amount = (datos["amount"] as num).toDouble();
+
+    var estado = datos["status"]?.toString() ?? "Desconocido";
+
+    var paymentMethod =
+        datos["paymentMethod"]?.toString() ?? "Desconocido";
+
+    var userId = datos["userId"]?.toString() ?? "";
+
+    var transaccionId =
+        datos["transactionId"]?.toString() ?? transaction.id;
+
+    var saldoAnterior =
+    (datos["saldo_anterior"] as num?)?.toDouble();
+
+    var saldoFinal = saldoAnterior == null
+        ? null
+        : estado == "APPROVED"
+        ? saldoAnterior + amount
+        : saldoAnterior;
+
+    var formattedAmount =
+        "\$${NumberFormat("#,###", "es_CO").format(amount)}";
 
     return Container(
       width: double.infinity,
@@ -1041,8 +1097,15 @@ class _AdminTransaccionesPageState extends State<AdminTransaccionesPage> {
                 },
               ),
 
-              Text("Saldo Anterior: \$${NumberFormat("#,###", "es_CO").format(saldoAnterior)}", style: const TextStyle(fontSize: 10)),
-              Text("Saldo Final: \$${NumberFormat("#,###", "es_CO").format(saldoFinal)}", style: const TextStyle(fontSize: 10)),
+              Text(
+                "Saldo Anterior: ${saldoAnterior == null ? 'No disponible' : '\$${NumberFormat("#,###", "es_CO").format(saldoAnterior)}'}",
+                style: const TextStyle(fontSize: 10),
+              ),
+
+              Text(
+                "Saldo Final: ${saldoFinal == null ? 'No disponible' : '\$${NumberFormat("#,###", "es_CO").format(saldoFinal)}'}",
+                style: const TextStyle(fontSize: 10),
+              ),
               Text("No. Transacción: $transaccionId", style: const TextStyle(fontSize: 10, color: Colors.grey)),
               Text(
                 _traducirEstado(estado),
@@ -1060,6 +1123,10 @@ class _AdminTransaccionesPageState extends State<AdminTransaccionesPage> {
 
   /// **🔹 Obtiene el nombre del usuario desde Firestore**
   Future<String> _getUserName(String userId) async {
+    if (userId.trim().isEmpty) {
+      return "Usuario no identificado";
+    }
+
     try {
       var userDoc = await FirebaseFirestore.instance.collection("Drivers").doc(userId).get();
       if (userDoc.exists) {
