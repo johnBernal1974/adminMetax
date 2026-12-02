@@ -969,6 +969,324 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                 ),
               ),
             ],
+            const SizedBox(height: 10),
+
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    constraints: const BoxConstraints(
+                      maxWidth: 650,
+                    ),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(20),
+                      ),
+                    ),
+                    builder: (context) {
+                      return Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: Colors.grey,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              _buildHistorialSuscripciones(driver),
+
+                              const SizedBox(height: 10),
+
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Cerrar'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+                icon: const Icon(Icons.history),
+                label: const Text('Historial de suscripciones'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistorialSuscripciones(Driver driver) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Historial de suscripciones',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const Divider(),
+
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('suscripciones_pagos')
+                  .where('conductor_id', isEqualTo: driver.id)
+                  .where('estado', isEqualTo: 'aplicado')
+                  .snapshots(),
+
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Text(
+                    'No fue posible consultar el historial.',
+                  );
+                }
+
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
+                final registros = snapshot.data!.docs
+                    .map((doc) => doc.data())
+                    .toList();
+
+                registros.sort((a, b) {
+                  final fechaA = a['pagado_en'];
+                  final fechaB = b['pagado_en'];
+
+                  final tiempoA = fechaA is Timestamp
+                      ? fechaA.millisecondsSinceEpoch
+                      : 0;
+
+                  final tiempoB = fechaB is Timestamp
+                      ? fechaB.millisecondsSinceEpoch
+                      : 0;
+
+                  return tiempoB.compareTo(tiempoA);
+                });
+
+                if (registros.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: Text(
+                        'No tiene pagos de suscripciones registrados.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
+
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxHeight: 400,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    itemCount: registros.length,
+
+                    separatorBuilder: (_, __) =>
+                    const Divider(),
+
+                    itemBuilder: (context, index) {
+                      final registro = registros[index];
+
+                      String formatearFecha(
+                          dynamic valor, {
+                            bool ultimoDia = false,
+                            bool incluirHora = false,
+                          }) {
+                        if (valor is! Timestamp) {
+                          return 'No disponible';
+                        }
+
+                        var fecha = valor.toDate().toUtc().subtract(
+                          const Duration(hours: 5),
+                        );
+
+                        if (ultimoDia) {
+                          fecha = fecha.subtract(
+                            const Duration(days: 1),
+                          );
+                        }
+
+                        return DateFormat(
+                          incluirHora
+                              ? 'dd/MM/yyyy hh:mm a'
+                              : 'dd/MM/yyyy',
+                        ).format(fecha);
+                      }
+
+                      final fechaTexto = formatearFecha(
+                        registro['pagado_en'],
+                        incluirHora: true,
+                      );
+
+                      final medios = {
+                        'wompi': 'Wompi',
+                        'nequi': 'Nequi',
+                        'efectivo': 'Efectivo',
+                        'credito': 'Crédito disponible',
+                      };
+
+                      final medio =
+                          medios[registro['medio_pago']] ??
+                              'No disponible';
+
+                      final tipo = registro['tipo'] == 'promocion'
+                          ? 'Promoción de lanzamiento'
+                          : 'Suscripción mensual';
+
+                      final valorPagado =
+                          (registro['valor_pagado'] as num?)
+                              ?.toInt() ?? 0;
+
+                      final creditoAplicado =
+                          (registro['credito_aplicado'] as num?)
+                              ?.toInt() ?? 0;
+
+                      final valorSuscripcion =
+                          (registro['valor_suscripcion'] as num?)
+                              ?.toInt() ?? 0;
+
+                      final operador =
+                      registro['operador_nombre']
+                          ?.toString().trim();
+
+                      final datosVigencia =
+                      registro['vigencia_otorgada'];
+
+                      final vigencia = datosVigencia is Map
+                          ? datosVigencia
+                          : <String, dynamic>{};
+
+                      final medioTexto =
+                      creditoAplicado > 0 &&
+                          registro['medio_pago'] != 'credito'
+                          ? '$medio + crédito'
+                          : medio;
+
+                      return ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(
+                          bottom: 12,
+                        ),
+
+                        title: Text(
+                          tipo,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+
+                        subtitle: Text(
+                          '$fechaTexto\n$medioTexto',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+
+                        trailing: Text(
+                          _formatearNumero(valorPagado),
+                          style: const TextStyle(
+                            color: Colors.green,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+
+                        children: [
+                          _buildInfoRowHorizontal(
+                            'Valor suscripción',
+                            _formatearNumero(valorSuscripcion),
+                          ),
+
+                          _buildInfoRowHorizontal(
+                            'Crédito aplicado',
+                            _formatearNumero(creditoAplicado),
+                          ),
+
+                          _buildInfoRowHorizontal(
+                            'Valor pagado',
+                            _formatearNumero(valorPagado),
+                          ),
+
+                          _buildInfoRowHorizontal(
+                            'Medio de pago',
+                            medioTexto,
+                          ),
+
+                          if (operador != null &&
+                              operador.isNotEmpty)
+                            _buildInfoRowHorizontal(
+                              'Operador',
+                              operador,
+                            ),
+
+                          if (registro['referencia_comprobante'] != null)
+                            _buildInfoRowHorizontal(
+                              'Comprobante',
+                              registro['referencia_comprobante']
+                                  .toString(),
+                            ),
+
+                          const Divider(),
+
+                          _buildInfoRowHorizontal(
+                            'Periodo desde',
+                            formatearFecha(
+                              vigencia['vigente_desde'],
+                            ),
+                          ),
+
+                          _buildInfoRowHorizontal(
+                            'Último día de vigencia',
+                            formatearFecha(
+                              vigencia['vigente_hasta'],
+                              ultimoDia: true,
+                            ),
+                          ),
+
+                          const SizedBox(height: 12),
+
+                          const Text(
+                            'Pago aprobado',
+                            style: TextStyle(
+                              color: Colors.green,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
