@@ -478,7 +478,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                 controller: _buscarClienteController,
                 decoration: InputDecoration(
                   labelText: 'Buscar cliente frecuente',
-                  hintText: 'Ej: conjunto, acacias...',
+                  hintText: 'Buscar por nombre o celular',
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(
                     Icons.search,
@@ -509,7 +509,12 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                     _listaClientesFrecuentes.where((cliente) {
                       final nombre =
                       (cliente['cliente'] ?? '').toString().toLowerCase();
-                      return nombre.contains(busqueda);
+
+                      final celular =
+                      (cliente['celular'] ?? '').toString();
+
+                      return nombre.contains(busqueda) ||
+                          celular.contains(busqueda);
                     }).toList();
 
                     if (resultados.isEmpty) {
@@ -590,7 +595,12 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                     final nombre = (cliente['cliente'] ?? '')
                         .toString()
                         .toLowerCase();
-                    return nombre.contains(textoBusqueda);
+
+                    final celular =
+                    (cliente['celular'] ?? '').toString();
+
+                    return nombre.contains(textoBusqueda) ||
+                        celular.contains(textoBusqueda);
                   }).toList();
 
                   return _cargandoClientes
@@ -964,6 +974,8 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                       'Con Aire acondicionado',
                       'Con Cables de inicio',
                       'Con Compresor',
+                      'Con vidrios polarizados',
+                      'LLevar sencíllo',
                     ].map((opcion) {
                       final seleccionado =
                       _requerimientosSeleccionados.contains(opcion);
@@ -2315,7 +2327,7 @@ class _ServicioEnVivoCardState
                           ),
                         ),
                         Text(
-                          '$minutosAlOrigen minutos',
+                          '$minutosAlOrigen ${minutosAlOrigen == 1 ? 'minuto' : 'minutos'}',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
