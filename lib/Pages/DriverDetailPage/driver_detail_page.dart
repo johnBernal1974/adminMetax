@@ -448,18 +448,7 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
 
 // DISCIPLINA
                         if (_seccionSeleccionada == 4)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(30),
-                              child: Text(
-                                'Gestión disciplinaria',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _seccionDisciplina(data),
 
                         const SizedBox(height: 50),
                       ],
@@ -471,6 +460,293 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _seccionDisciplina(Map<String, dynamic> data) {
+    final disciplina = data['disciplina'] is Map
+        ? Map<String, dynamic>.from(data['disciplina'])
+        : <String, dynamic>{};
+
+    final int puntos =
+        (disciplina['puntos'] as num?)?.toInt() ?? 0;
+
+    final int nivel =
+        (disciplina['nivel'] as num?)?.toInt() ?? 0;
+
+    final double horasPendientes =
+        (disciplina['horasSancionPendiente'] as num?)
+            ?.toDouble() ?? 0.0;
+
+    final DateTime? sancionadoHasta =
+    disciplina['sancionadoHasta'] is Timestamp
+        ? (disciplina['sancionadoHasta'] as Timestamp)
+        .toDate()
+        : null;
+
+    final ahora = DateTime.now();
+
+    final bool sancionVigente =
+        sancionadoHasta != null &&
+            sancionadoHasta.isAfter(ahora);
+
+    final bool tienePendiente = horasPendientes > 0;
+
+    String formatearFecha(DateTime fecha) {
+      final local = fecha.toUtc().subtract(
+        const Duration(hours: 5),
+      );
+
+      String dos(int valor) =>
+          valor.toString().padLeft(2, '0');
+
+      return '${dos(local.day)}/${dos(local.month)}/${local.year}'
+          ' - ${dos(local.hour)}:${dos(local.minute)}';
+    }
+
+    String formatearHoras(double horas) {
+      if (horas == horas.truncateToDouble()) {
+        return horas.toInt().toString();
+      }
+
+      return horas.toStringAsFixed(2);
+    }
+
+    Widget indicador({
+      required String titulo,
+      required String valor,
+      required String descripcion,
+      required IconData icono,
+      required Color color,
+    }) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.grey.shade300,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icono,
+                color: color,
+                size: 23,
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            Text(
+              titulo,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+
+            const SizedBox(height: 7),
+
+            Text(
+              valor,
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            Text(
+              descripcion,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final Color colorEstado = sancionVigente
+        ? Colors.red.shade700
+        : tienePendiente
+        ? Colors.orange.shade800
+        : Colors.green.shade700;
+
+    final String textoEstado = sancionVigente
+        ? 'Sanción vigente registrada'
+        : tienePendiente
+        ? 'Sanción pendiente'
+        : 'Sin sanción activa';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+
+        // ENCABEZADO
+        Wrap(
+          spacing: 16,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.gavel_rounded,
+                  size: 25,
+                  color: Colors.blueGrey.shade700,
+                ),
+
+                const SizedBox(width: 10),
+
+                const Text(
+                  'Gestión disciplinaria',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: colorEstado.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.circle,
+                    size: 9,
+                    color: colorEstado,
+                  ),
+
+                  const SizedBox(width: 7),
+
+                  Text(
+                    textoEstado,
+                    style: TextStyle(
+                      color: colorEstado,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 8),
+
+        Text(
+          'Estado disciplinario e infracciones del conductor.',
+          style: TextStyle(
+            color: Colors.grey.shade600,
+            fontSize: 13,
+          ),
+        ),
+
+        const SizedBox(height: 22),
+
+        // INDICADORES
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final ancho = constraints.maxWidth;
+
+            final int columnas = ancho >= 1000
+                ? 4
+                : ancho >= 420
+                ? 2
+                : 1;
+
+            const double espacio = 12;
+
+            final double anchoTarjeta =
+                (ancho - (columnas - 1) * espacio) /
+                    columnas;
+
+            final tarjetas = <Widget>[
+              indicador(
+                titulo: 'Puntos acumulados',
+                valor: puntos.toString(),
+                descripcion: 'Puntos registrados',
+                icono: Icons.track_changes_rounded,
+                color: Colors.blueGrey.shade700,
+              ),
+
+              indicador(
+                titulo: 'Nivel disciplinario',
+                valor: nivel.toString(),
+                descripcion: 'Nivel registrado de 0 a 3',
+                icono: Icons.layers_outlined,
+                color: nivel > 0
+                    ? Colors.orange.shade800
+                    : Colors.blueGrey.shade700,
+              ),
+
+              indicador(
+                titulo: 'Sanción activa',
+                valor: sancionVigente
+                    ? 'Vigente'
+                    : 'Ninguna',
+                descripcion: sancionVigente
+                    ? 'Hasta: ${formatearFecha(sancionadoHasta!)}'
+                    : 'Sin vencimiento vigente',
+                icono: Icons.shield_outlined,
+                color: sancionVigente
+                    ? Colors.red.shade700
+                    : Colors.green.shade700,
+              ),
+
+              indicador(
+                titulo: 'Sanción pendiente',
+                valor: '${formatearHoras(horasPendientes)} h',
+                descripcion: tienePendiente
+                    ? 'Pendiente de aplicación'
+                    : 'Sin horas pendientes',
+                icono: Icons.access_time_rounded,
+                color: tienePendiente
+                    ? Colors.orange.shade800
+                    : Colors.blueGrey.shade700,
+              ),
+            ];
+
+            return Wrap(
+              spacing: espacio,
+              runSpacing: espacio,
+              children: tarjetas.map((tarjeta) {
+                return SizedBox(
+                  width: anchoTarjeta,
+                  child: tarjeta,
+                );
+              }).toList(),
+            );
+          },
+        ),
+
+        const SizedBox(height: 24),
+      ],
     );
   }
 

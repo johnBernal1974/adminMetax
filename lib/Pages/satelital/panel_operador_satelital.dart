@@ -10,6 +10,7 @@ import '../DriverDetailPage/driver_detail_page.dart';
 
 import 'package:provider/provider.dart';
 import '../../providers/operador_provider.dart';
+import 'package:just_audio/just_audio.dart';
 
 class PanelOperadoraPage extends StatefulWidget {
   const PanelOperadoraPage({super.key});
@@ -364,14 +365,49 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         key: _formKey,
         child: ListView(
           children: [
-            Text(
-              'DESPACHO DE SERVICIOS POR OPERADORA',
-              style: TextStyle(
-                fontSize: esMovil ? 17 : 20,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: Colors.blueGrey.shade50,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.add_task_rounded,
+                    color: Colors.blueGrey.shade700,
+                    size: 25,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Nuevo servicio',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade900,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Selecciona el cliente y configura el despacho.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            Divider(color: Colors.grey.shade200),
+            const SizedBox(height: 8),
 
             // ACCIONES DEL CLIENTE
             Wrap(
@@ -802,58 +838,189 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.grey.shade300,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Datos del cliente',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _datoCliente(Icons.person, _clienteController.text),
-                    const SizedBox(height: 12),
-                    _datoCliente(Icons.location_city, _barrioController.text),
-                    const SizedBox(height: 12),
-                    _datoCliente(Icons.home, _direccionController.text),
-                    const SizedBox(height: 12),
-                    _datoCliente(Icons.phone, _celularController.text),
-                    const SizedBox(height: 14),
-                    const Divider(),
                     Row(
                       children: [
-                        Checkbox(
-                          value: _dejarDineroPorteria,
-                          onChanged: null,
+                        Container(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: Colors.blueGrey.shade50,
+                            borderRadius:
+                            BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.person_outline_rounded,
+                            color: Colors.blueGrey.shade700,
+                            size: 30,
+                          ),
                         ),
+
+                        const SizedBox(width: 12),
+
                         Expanded(
-                          child: Text(
-                            _dejarDineroPorteria
-                                ? 'Se tienen que dejar \$1.000 en portería.'
-                                : 'No se deben dejar \$1.000 en portería.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: _dejarDineroPorteria
-                                  ? Colors.orange.shade800
-                                  : Colors.grey.shade700,
-                            ),
+                          child: Column(
+                            crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Cliente seleccionado',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+
+                              const SizedBox(height: 3),
+
+                              Text(
+                                _clienteController.text,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_outline,
+                                    color: Colors.green.shade700,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      'Cliente frecuente',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                        Colors.green.shade700,
+                                        fontWeight:
+                                        FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
+
+                    const SizedBox(height: 12),
+
+                    Divider(color: Colors.grey.shade200),
+
+                    const SizedBox(height: 8),
+
+                    _datoClienteRadio(
+                      icono: Icons.location_city_outlined,
+                      titulo: 'Barrio / Sector',
+                      valor: _barrioController.text,
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    _datoClienteRadio(
+                      icono: Icons.home_outlined,
+                      titulo: 'Dirección',
+                      valor: _direccionController.text,
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    _datoClienteRadio(
+                      icono: Icons.phone_outlined,
+                      titulo: 'Celular',
+                      valor: _celularController.text,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // INFORMACIÓN DE PORTERÍA
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _dejarDineroPorteria
+                            ? Colors.orange.shade50
+                            : Colors.green.shade50,
+                        borderRadius:
+                        BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _dejarDineroPorteria
+                              ? Colors.orange.shade200
+                              : Colors.green.shade200,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _dejarDineroPorteria
+                                ? Icons.account_balance_wallet_outlined
+                                : Icons.check_circle_outline,
+                            color: _dejarDineroPorteria
+                                ? Colors.orange.shade800
+                                : Colors.green.shade700,
+                            size: 25,
+                          ),
+
+                          const SizedBox(width: 10),
+
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _dejarDineroPorteria
+                                      ? 'Pago en portería'
+                                      : 'Sin pago en portería',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: _dejarDineroPorteria
+                                        ? Colors.orange.shade800
+                                        : Colors.green.shade700,
+                                  ),
+                                ),
+
+                                const SizedBox(height: 3),
+
+                                Text(
+                                  _dejarDineroPorteria
+                                      ? 'El conductor debe dejar \$1.000.'
+                                      : 'No se requiere dejar dinero.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: _dejarDineroPorteria
+                                        ? Colors.orange.shade800
+                                        : Colors.green.shade700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-            ],
 
+              const SizedBox(height: 16),
+            ],
             if (_creandoClienteNuevo || _editingClientId != null)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -880,23 +1047,70 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             const SizedBox(height: 24),
 
             if (esMaster)
-              SwitchListTile(
-                title: const Text(
-                  'Modo prueba - Solo mi conductor',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+              Container(
+                decoration: BoxDecoration(
+                  color: _modoPruebaRadio
+                      ? Colors.orange.shade50
+                      : Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: _modoPruebaRadio
+                        ? Colors.orange.shade300
+                        : Colors.grey.shade300,
+                  ),
                 ),
-                subtitle: Text(
-                  _modoPruebaRadio
-                      ? 'ACTIVADO: las solicitudes solo se enviarán a tu conductor.'
-                      : 'DESACTIVADO: envío normal a todos los conductores disponibles.',
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  secondary: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _modoPruebaRadio
+                          ? Colors.orange.shade100
+                          : Colors.blueGrey.shade50,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(
+                      Icons.science_outlined,
+                      size: 24,
+                      color: _modoPruebaRadio
+                          ? Colors.orange.shade800
+                          : Colors.blueGrey.shade600,
+                    ),
+                  ),
+                  title: Text(
+                    _modoPruebaRadio
+                        ? 'Modo prueba activo'
+                        : 'Modo prueba',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _modoPruebaRadio
+                          ? Colors.orange.shade900
+                          : Colors.grey.shade900,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _modoPruebaRadio
+                        ? 'Envío exclusivo al conductor de prueba.'
+                        : 'Despacho normal a conductores disponibles.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: _modoPruebaRadio
+                          ? Colors.orange.shade800
+                          : Colors.grey.shade600,
+                    ),
+                  ),
+                  value: _modoPruebaRadio,
+                  activeColor: Colors.orange.shade700,
+                  onChanged: (valor) {
+                    setState(() {
+                      _modoPruebaRadio = valor;
+                    });
+                  },
                 ),
-                value: _modoPruebaRadio,
-                activeColor: Colors.orange,
-                onChanged: (valor) {
-                  setState(() {
-                    _modoPruebaRadio = valor;
-                  });
-                },
               ),
 
             const SizedBox(height: 12),
@@ -904,23 +1118,50 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             // SOLICITAR SERVICIO
             Container(
               width: double.infinity,
-              padding: EdgeInsets.all(esMovil ? 12 : 20),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.grey.shade300,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'SOLICITAR SERVICIO',
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.podcasts_rounded,
+                        color: Colors.blueGrey.shade700,
+                        size: 23,
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Configurar servicio',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    'Selecciona las condiciones del servicio.',
                     style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
                     ),
                   ),
-                  const SizedBox(height: 20),
+
+                  const SizedBox(height: 16),
+
+                  // FORMA DE PAGO
                   const Text(
                     'Forma de pago',
                     style: TextStyle(
@@ -928,79 +1169,310 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      'Efectivo',
-                      'Nequi',
-                      'Daviplata',
-                      'Llave',
-                    ].map((opcion) {
-                      return ChoiceChip(
-                        label: Text(
-                          opcion,
-                          style: TextStyle(fontSize: esMovil ? 13 : 10),
-                        ),
-                        selected: _metodoPagoSeleccionado == opcion,
-                        onSelected: (seleccionado) {
-                          if (seleccionado) {
-                            setState(() {
-                              _metodoPagoSeleccionado = opcion;
-                            });
-                          }
-                        },
+
+                  const SizedBox(height: 10),
+
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final opciones = <String, IconData>{
+                        'Efectivo': Icons.payments_outlined,
+                        'Nequi': Icons.phone_android_rounded,
+                        'Daviplata': Icons.account_balance_wallet_outlined,
+                        'Llave': Icons.key_rounded,
+                      };
+
+                      final columnas =
+                      constraints.maxWidth >= 320 ? 4 : 2;
+
+                      final ancho =
+                          (constraints.maxWidth -
+                              ((columnas - 1) * 8)) /
+                              columnas;
+
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: opciones.entries.map((opcion) {
+                          final seleccionado =
+                              _metodoPagoSeleccionado == opcion.key;
+
+                          final color = seleccionado
+                              ? Colors.green.shade700
+                              : Colors.blueGrey.shade600;
+
+                          return SizedBox(
+                            width: ancho,
+                            child: Material(
+                              color: seleccionado
+                                  ? Colors.green.shade50
+                                  : Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                BorderRadius.circular(10),
+                                side: BorderSide(
+                                  color: seleccionado
+                                      ? Colors.green.shade600
+                                      : Colors.grey.shade300,
+                                ),
+                              ),
+                              child: InkWell(
+                                borderRadius:
+                                BorderRadius.circular(10),
+                                onTap: () {
+                                  setState(() {
+                                    _metodoPagoSeleccionado =
+                                        opcion.key;
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                    horizontal: 3,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        opcion.value,
+                                        color: color,
+                                        size: 23,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        opcion.key,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: color,
+                                          fontWeight: seleccionado
+                                              ? FontWeight.bold
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       );
-                    }).toList(),
+                    },
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Requerimientos',
+
+                  const SizedBox(height: 18),
+
+                  Divider(color: Colors.grey.shade200),
+
+                  const SizedBox(height: 10),
+
+                  // REQUERIMIENTOS ESPECIALES
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Requerimientos especiales',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      if (_requerimientosSeleccionados.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius:
+                            BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${_requerimientosSeleccionados.length}',
+                            style: TextStyle(
+                              color: Colors.green.shade700,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    'Selecciona únicamente los que apliquen.',
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      'Con Baúl',
-                      'Con Portabicicletas',
-                      'Pasajero con Silla de ruedas',
-                      'Transportan Mascotas',
-                      'Con Aire acondicionado',
-                      'Con Cables de inicio',
-                      'Con Compresor',
-                      'Con vidrios polarizados',
-                      'LLevar sencíllo',
-                    ].map((opcion) {
-                      final seleccionado =
-                      _requerimientosSeleccionados.contains(opcion);
 
-                      return FilterChip(
-                        label: Text(
-                          opcion,
-                          style: TextStyle(fontSize: esMovil ? 13 : 10),
-                        ),
-                        selected: seleccionado,
-                        onSelected: (valor) {
-                          setState(() {
-                            if (valor) {
-                              _requerimientosSeleccionados.add(opcion);
-                            } else {
-                              _requerimientosSeleccionados.remove(opcion);
-                            }
-                          });
+                  const SizedBox(height: 12),
+
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Los valores internos se conservan
+                      // exactamente como estaban.
+                      final requerimientos =
+                      <String, Map<String, dynamic>>{
+                        'Con Baúl': {
+                          'titulo': 'Baúl',
+                          'icono': Icons.luggage_outlined,
                         },
+                        'Con Portabicicletas': {
+                          'titulo': 'Portabicicletas',
+                          'icono': Icons.pedal_bike_rounded,
+                        },
+                        'Pasajero con Silla de ruedas': {
+                          'titulo': 'Silla de ruedas',
+                          'icono': Icons.accessible_rounded,
+                        },
+                        'Transportan Mascotas': {
+                          'titulo': 'Mascotas',
+                          'icono': Icons.pets_rounded,
+                        },
+                        'Con Aire acondicionado': {
+                          'titulo': 'Aire acondicionado',
+                          'icono': Icons.ac_unit_rounded,
+                        },
+                        'Con Cables de inicio': {
+                          'titulo': 'Cables de inicio',
+                          'icono': Icons.electrical_services,
+                        },
+                        'Con Compresor': {
+                          'titulo': 'Compresor',
+                          'icono': Icons.speed_rounded,
+                        },
+                        'Con vidrios polarizados': {
+                          'titulo': 'Vidrios polarizados',
+                          'icono': Icons.directions_car_outlined,
+                        },
+                        'LLevar sencíllo': {
+                          'titulo': 'Llevar sencillo',
+                          'icono': Icons.monetization_on_outlined,
+                        },
+                      };
+
+                      final columnas =
+                      constraints.maxWidth >= 330 ? 3 : 2;
+
+                      final ancho =
+                          (constraints.maxWidth -
+                              ((columnas - 1) * 8)) /
+                              columnas;
+
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children:
+                        requerimientos.entries.map((opcion) {
+                          final seleccionado =
+                          _requerimientosSeleccionados
+                              .contains(opcion.key);
+
+                          final color = seleccionado
+                              ? Colors.green.shade700
+                              : Colors.blueGrey.shade600;
+
+                          return SizedBox(
+                            width: ancho,
+                            child: Material(
+                              color: seleccionado
+                                  ? Colors.green.shade50
+                                  : Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                BorderRadius.circular(10),
+                                side: BorderSide(
+                                  color: seleccionado
+                                      ? Colors.green.shade600
+                                      : Colors.grey.shade300,
+                                ),
+                              ),
+                              child: InkWell(
+                                borderRadius:
+                                BorderRadius.circular(10),
+                                onTap: () {
+                                  setState(() {
+                                    if (seleccionado) {
+                                      _requerimientosSeleccionados
+                                          .remove(opcion.key);
+                                    } else {
+                                      _requerimientosSeleccionados
+                                          .add(opcion.key);
+                                    }
+                                  });
+                                },
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      width: double.infinity,
+                                      constraints:
+                                      const BoxConstraints(
+                                        minHeight: 82,
+                                      ),
+                                      padding:
+                                      const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 10,
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            opcion.value['icono']
+                                            as IconData,
+                                            color: color,
+                                            size: 23,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            opcion.value['titulo']
+                                            as String,
+                                            textAlign:
+                                            TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: color,
+                                              fontWeight:
+                                              seleccionado
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+
+                                    if (seleccionado)
+                                      Positioned(
+                                        top: 5,
+                                        right: 5,
+                                        child: Icon(
+                                          Icons.check_circle,
+                                          color: Colors.green.shade700,
+                                          size: 15,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       );
-                    }).toList(),
+                    },
                   ),
+
                   const SizedBox(height: 20),
+
+                  // LANZAR SERVICIO
                   SizedBox(
-                    width: esMovil ? double.infinity : null,
+                    width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: (_isLoading ||
                           _isSaving ||
@@ -1010,6 +1482,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                           _celularController.text.trim().isEmpty)
                           ? null
                           : _enviarSolicitudRadio,
+
                       icon: _isLoading
                           ? const SizedBox(
                         width: 20,
@@ -1019,21 +1492,54 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                           strokeWidth: 2,
                         ),
                       )
-                          : const Icon(Icons.podcasts, size: 24),
-                      label: Text(
-                        _isLoading ? 'Transmitiendo...' : 'Lanzar servicio',
+                          : const Icon(
+                        Icons.podcasts_rounded,
+                        size: 24,
                       ),
+
+                      label: Text(
+                        _isLoading
+                            ? 'Transmitiendo...'
+                            : 'Lanzar servicio',
+                      ),
+
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green[700],
+                        backgroundColor: Colors.green.shade700,
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor:
+                        Colors.grey.shade200,
+                        disabledForegroundColor:
+                        Colors.grey.shade500,
+                        elevation: 0,
+                        minimumSize: const Size(
+                          double.infinity,
+                          52,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                          BorderRadius.circular(10),
+                        ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
+                          horizontal: 16,
+                          vertical: 14,
                         ),
                         textStyle: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  Center(
+                    child: Text(
+                      'El servicio se transmitirá a los conductores.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
                       ),
                     ),
                   ),
@@ -1053,91 +1559,274 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
     );
 
     return MainLayout(
-      pageTitle: 'Despacho de servicios',
-      content: Padding(
-        padding: EdgeInsets.all(esMovil ? 8 : 24),
-        child: esMovil
-            ? Column(
-          children: [
-            Row(
+      pageTitle: 'Central de Radio',
+      content: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool pantallaCompacta =
+              constraints.maxWidth < 850;
+
+          final colorPrincipal =
+              Theme.of(context).primaryColor;
+
+          return Container(
+            color: const Color(0xFFF5F6F8),
+            padding: EdgeInsets.all(
+              pantallaCompacta ? 12 : 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _mostrarServiciosEnMovil = true;
-                      });
-                    },
-                    icon: const Icon(Icons.list_alt, size: 18),
-                    label: const Text(
-                      'Servicios en vivo',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _mostrarServiciosEnMovil
-                          ? Colors.blue.shade800
-                          : Colors.grey.shade200,
-                      foregroundColor: _mostrarServiciosEnMovil
-                          ? Colors.white
-                          : Colors.black87,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 14,
-                      ),
+
+                // ENCABEZADO PRINCIPAL
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(
+                    pantallaCompacta ? 14 : 20,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.grey.shade300,
                     ),
                   ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: colorPrincipal.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.podcasts_rounded,
+                          color: colorPrincipal,
+                          size: pantallaCompacta ? 26 : 34,
+                        ),
+                      ),
+
+                      const SizedBox(width: 16),
+
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Central de Radio',
+                              style: TextStyle(
+                                fontSize:
+                                pantallaCompacta ? 21 : 26,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey.shade900,
+                              ),
+                            ),
+
+                            const SizedBox(height: 4),
+
+                            Text(
+                              'Despacho y seguimiento de servicios',
+                              style: TextStyle(
+                                fontSize:
+                                pantallaCompacta ? 12 : 14,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _mostrarServiciosEnMovil = false;
-                      });
-                    },
-                    icon: const Icon(
-                      Icons.add_circle_outline,
-                      size: 18,
-                    ),
-                    label: const Text(
-                      'Despachar',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: !_mostrarServiciosEnMovil
-                          ? Colors.green.shade700
-                          : Colors.grey.shade200,
-                      foregroundColor: !_mostrarServiciosEnMovil
-                          ? Colors.white
-                          : Colors.black87,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 14,
+
+                const SizedBox(height: 16),
+
+                // NAVEGACIÓN PARA PANTALLAS COMPACTAS
+                if (pantallaCompacta) ...[
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.grey.shade300,
                       ),
                     ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _pestanaRadio(
+                            titulo: 'Servicios en vivo',
+                            icono: Icons.list_alt_rounded,
+                            seleccionada:
+                            _mostrarServiciosEnMovil,
+                            onTap: () {
+                              setState(() {
+                                _mostrarServiciosEnMovil = true;
+                              });
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(width: 5),
+
+                        Expanded(
+                          child: _pestanaRadio(
+                            titulo: 'Despachar',
+                            icono: Icons.add_circle_outline,
+                            seleccionada:
+                            !_mostrarServiciosEnMovil,
+                            onTap: () {
+                              setState(() {
+                                _mostrarServiciosEnMovil = false;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+                ],
+
+                // ÁREA PRINCIPAL DE TRABAJO
+                Expanded(
+                  child: pantallaCompacta
+                      ? IndexedStack(
+                    index:
+                    _mostrarServiciosEnMovil ? 0 : 1,
+                    children: [
+                      servicios,
+                      formulario,
+                    ],
+                  )
+                      : Row(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: formulario,
+                      ),
+
+                      const SizedBox(width: 16),
+
+                      Expanded(
+                        flex: 3,
+                        child: servicios,
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: IndexedStack(
-                index: _mostrarServiciosEnMovil ? 0 : 1,
-                children: [
-                  servicios,
-                  formulario,
-                ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _datoClienteRadio({
+    required IconData icono,
+    required String titulo,
+    required String valor,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: Colors.blueGrey.shade50,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            icono,
+            size: 19,
+            color: Colors.blueGrey.shade600,
+          ),
+        ),
+
+        const SizedBox(width: 11),
+
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                titulo,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey.shade600,
+                ),
               ),
-            ),
-          ],
-        )
-            : Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: formulario),
-            const SizedBox(width: 20),
-            Expanded(child: servicios),
-          ],
+
+              const SizedBox(height: 3),
+
+              Text(
+                valor.isEmpty ? 'No registrado' : valor,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pestanaRadio({
+    required String titulo,
+    required IconData icono,
+    required bool seleccionada,
+    required VoidCallback onTap,
+  }) {
+    final colorPrincipal = Theme.of(context).primaryColor;
+
+    return Material(
+      color: seleccionada
+          ? colorPrincipal
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 14,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icono,
+                size: 19,
+                color: seleccionada
+                    ? Colors.white
+                    : Colors.grey.shade700,
+              ),
+
+              const SizedBox(width: 7),
+
+              Flexible(
+                child: Text(
+                  titulo,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: seleccionada
+                        ? Colors.white
+                        : Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1522,6 +2211,54 @@ class _ServiciosEnVivoPanelState
 
   late final Stream<QuerySnapshot> _manualServicesStream;
 
+  final AudioPlayer _radioAudioPlayer = AudioPlayer();
+
+  Future<void> _colaAudioRadio = Future<void>.value();
+
+  void _reproducirAlertaRadio(String estado) {
+    String archivo;
+
+    switch (estado) {
+      case 'accepted':
+        archivo = 'assets/audio/radio_aceptado.mp3';
+        break;
+
+      case 'driver_is_waiting':
+        archivo = 'assets/audio/radio_puerta.mp3';
+        break;
+
+      case 'cancelByDriverAfterAccepted':
+      case 'cancelTimeIsOver':
+        archivo = 'assets/audio/radio_cancelado.mp3';
+        break;
+
+      default:
+        return;
+    }
+
+    _colaAudioRadio = _colaAudioRadio.then((_) async {
+      if (!mounted) return;
+
+      try {
+        await _radioAudioPlayer.setAsset(archivo);
+
+        if (!mounted) return;
+
+        await _radioAudioPlayer.play();
+
+        debugPrint('[RADIO AUDIO] Reproducido: $estado');
+      } catch (e) {
+        debugPrint('[RADIO AUDIO] Error: $e');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _radioAudioPlayer.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1553,25 +2290,56 @@ class _ServiciosEnVivoPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Servicios Solicitados (En Vivo)',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.monitor_heart_outlined,
+                  color: Colors.blueGrey.shade700,
+                  size: 26,
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Servicios en vivo',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey.shade900,
+                      ),
+                    ),
+
+                    const SizedBox(height: 3),
+
+                    Text(
+                      'Seguimiento de solicitudes de Radio',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+
+          const SizedBox(height: 12),
+
+          Divider(color: Colors.grey.shade200),
 
           const SizedBox(height: 8),
-
-          Text(
-            'Monitoreo en tiempo real del estado de los servicios manuales.',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-            ),
-          ),
-
-          const Divider(height: 24),
 
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
@@ -1583,11 +2351,79 @@ class _ServiciosEnVivoPanelState
                   );
                 }
 
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No hay servicios registrados aún.',
-                      style: TextStyle(color: Colors.grey),
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 42,
+                          color: Colors.orange.shade700,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Información no disponible',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'No fue posible consultar los servicios.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (!snapshot.hasData ||
+                    snapshot.data!.docs.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: Colors.blueGrey.shade50,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.podcasts_rounded,
+                              size: 46,
+                              color: Colors.blueGrey.shade400,
+                            ),
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          Text(
+                            'No hay solicitudes registradas',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          Text(
+                            'Los servicios solicitados aparecerán aquí.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -1625,9 +2461,11 @@ class _ServiciosEnVivoPanelState
                       direccion: direccion,
                       celular: (data['celular'] ?? '').toString(),
                       requerimientos: requerimientos,
+                      metodoPago: (data['metodo_pago'] ?? '').toString().trim(),
                       createdAt: data['createdAt'],
                       statusManual:
                       (data['status'] ?? 'pendiente').toString(),
+                      onCambioEstado: _reproducirAlertaRadio,
                       onRelanzarServicio:
                       widget.onRelanzarServicio,
                       onCancelarServicio:
@@ -1659,8 +2497,10 @@ class _ServicioEnVivoCard extends StatefulWidget {
   final String direccion;
   final String celular;
   final List<String> requerimientos;
+  final String metodoPago;
   final dynamic createdAt;
   final String statusManual;
+  final void Function(String estado) onCambioEstado;
 
   final Future<void> Function(
       String travelId,
@@ -1689,8 +2529,10 @@ class _ServicioEnVivoCard extends StatefulWidget {
     required this.direccion,
     required this.celular,
     required this.requerimientos,
+    required this.metodoPago,
     required this.createdAt,
     required this.statusManual,
+    required this.onCambioEstado,
     required this.onRelanzarServicio,
     required this.onCancelarServicio,
     required this.onOcultarServicio,
@@ -1718,10 +2560,39 @@ class _ServicioEnVivoCardState
       return;
     }
 
+    String? estadoAnterior;
+
     _travelStream = FirebaseFirestore.instance
         .collection('TravelInfo')
         .doc(widget.travelId)
-        .snapshots();
+        .snapshots()
+        .map((snapshot) {
+      if (!snapshot.exists || snapshot.metadata.isFromCache) {
+        return snapshot;
+      }
+
+      final data = snapshot.data();
+      final estadoActual = (data?['status'] ?? '').toString();
+
+      if (estadoActual.isEmpty) {
+        return snapshot;
+      }
+
+      final estadoPrevio = estadoAnterior;
+      estadoAnterior = estadoActual;
+
+      if (mounted &&
+          estadoPrevio != null &&
+          estadoPrevio != estadoActual) {
+        debugPrint(
+          '[RADIO AUDIO] Cambio: $estadoPrevio -> $estadoActual',
+        );
+
+        widget.onCambioEstado(estadoActual);
+      }
+
+      return snapshot;
+    });
   }
 
   @override
@@ -2068,54 +2939,56 @@ class _ServicioEnVivoCardState
     required Timestamp? driverWaitingAtTimestamp,
     required Timestamp? horaInicioViajeTimestamp,
     required Timestamp? finishedAtTimestamp,
-
-    // 🚨 Reporte de retraso
     required bool retrasoReportado,
     required String motivoRetraso,
     required Timestamp? retrasoReportadoAtTimestamp,
   }) {
-
-    // Servicios terminados o cancelados no se muestran.
+    // SERVICIOS QUE NO DEBEN MOSTRARSE
     if (statusReal == 'finished' ||
         statusReal == 'cancelled') {
       return const SizedBox.shrink();
     }
 
     String textoEstado = 'Pendiente';
-    Color statusColor = Colors.orange;
+    Color statusColor = Colors.orange.shade800;
+    IconData iconoEstado = Icons.pending_outlined;
 
     switch (statusReal) {
       case 'created':
       case 'enviado':
-        textoEstado = 'Enviado';
-        statusColor = Colors.orange;
+        textoEstado = 'Sin asignar';
+        statusColor = Colors.orange.shade800;
+        iconoEstado = Icons.podcasts_rounded;
         break;
 
       case 'accepted':
         textoEstado = 'Aceptado';
-        statusColor = Colors.blue;
+        statusColor = Colors.blue.shade700;
+        iconoEstado = Icons.directions_car_outlined;
         break;
 
       case 'driver_is_waiting':
         textoEstado = 'En la puerta';
-        statusColor = Colors.purple;
+        statusColor = Colors.purple.shade700;
+        iconoEstado = Icons.location_on_outlined;
         break;
 
       case 'started':
-        textoEstado = 'Iniciado';
-        statusColor = Colors.green;
+        textoEstado = 'En viaje';
+        statusColor = Colors.green.shade700;
+        iconoEstado = Icons.navigation_outlined;
         break;
 
-    // ❌ CANCELADO POR EL CONDUCTOR
       case 'cancelByDriverAfterAccepted':
         textoEstado = 'Cancelado por conductor';
-        statusColor = Colors.red;
+        statusColor = Colors.red.shade700;
+        iconoEstado = Icons.cancel_outlined;
         break;
 
-    // ⏱️ CANCELADO POR TIEMPO DE ESPERA
       case 'cancelTimeIsOver':
         textoEstado = 'Cancelado por tiempo de espera';
-        statusColor = Colors.red;
+        statusColor = Colors.red.shade700;
+        iconoEstado = Icons.timer_off_outlined;
         break;
 
       default:
@@ -2123,649 +2996,650 @@ class _ServicioEnVivoCardState
         statusColor = Colors.blueGrey;
     }
 
-    final horaSolicitudStr =
-    _formatearTimestamp(widget.createdAt);
+    final bool cancelado =
+        statusReal == 'cancelByDriverAfterAccepted' ||
+            statusReal == 'cancelTimeIsOver';
 
-    final horaAceptacionStr =
-    acceptedAtTimestamp != null
-        ? _formatearTimestamp(
-      acceptedAtTimestamp,
-    )
-        : null;
+    final bool mostrarTiempo =
+        minutosAlOrigen != null &&
+            !cancelado &&
+            statusReal != 'created' &&
+            statusReal != 'enviado';
 
-// 🚪 HORA EN QUE EL CONDUCTOR REPORTÓ PUERTA
-          final horaPuertaStr =
-          driverWaitingAtTimestamp != null
-              ? _formatearTimestamp(
-            driverWaitingAtTimestamp,
-          )
-              : null;
+    final bool puedeRelanzar =
+        (statusReal == 'created' || cancelado) &&
+            widget.travelId.isNotEmpty;
 
-          final horaInicioStr =
-          horaInicioViajeTimestamp != null
-              ? _formatearTimestamp(
-            horaInicioViajeTimestamp,
-          )
-              : null;
+    final bool puedeOcultar =
+        cancelado && widget.manualDocId.isNotEmpty;
 
-    final horaFinStr =
-    finishedAtTimestamp != null
-        ? _formatearTimestamp(
-      finishedAtTimestamp,
-    )
-        : null;
+    final bool puedeCancelar =
+        statusReal != 'started' && !cancelado;
+
+    final String placaFormateada =
+    placaVehiculo.length >= 6
+        ? '${placaVehiculo.substring(0, 3)}-${placaVehiculo.substring(3)}'
+        : placaVehiculo;
+
+    // COMPONENTE LOCAL: INFORMACIÓN DE SEGUIMIENTO
+    Widget datoTiempo(
+        String titulo,
+        dynamic timestamp,
+        IconData icono,
+        ) {
+      return Row(
+        children: [
+          Icon(
+            icono,
+            size: 15,
+            color: Colors.blueGrey.shade500,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              titulo,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              _formatearTimestamp(timestamp),
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // COMPONENTE LOCAL: BOTONES DE ACCIÓN
+    Widget botonAccion({
+      required String titulo,
+      required IconData icono,
+      required Color color,
+      required VoidCallback onPressed,
+    }) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icono, size: 17),
+        label: Text(titulo),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: color,
+          backgroundColor: color.withOpacity(0.05),
+          side: BorderSide(
+            color: color.withOpacity(0.30),
+          ),
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    // CONFIRMACIONES EXISTENTES
+    Future<void> confirmarAccion({
+      required String titulo,
+      required String mensaje,
+      required String textoConfirmacion,
+      required Color color,
+      required VoidCallback accion,
+    }) async {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(titulo),
+          content: Text(mensaje),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(dialogCtx, false),
+              child: const Text('No'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () =>
+                  Navigator.pop(dialogCtx, true),
+              child: Text(textoConfirmacion),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (confirmado == true) {
+        accion();
+      }
+    }
 
     return Card(
       color: Colors.white,
       surfaceTintColor: Colors.white,
-      elevation: 5,
-      shadowColor: Colors.black26,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: Colors.grey.shade300,
-          width: 1.2,
+          color: statusColor.withOpacity(0.35),
         ),
       ),
-      margin: const EdgeInsets.symmetric(
-        vertical: 6,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
+      child: IntrinsicHeight(
         child: Row(
-          crossAxisAlignment:
-          CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-
-            // ============================================
-            // DATOS DEL SERVICIO
-            // ============================================
+            // INDICADOR LATERAL DE ESTADO
+            Container(
+              width: 4,
+              color: statusColor,
+            ),
 
             Expanded(
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.cliente,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Text(
-                    'Barrio: ${widget.barrio}\n'
-                        'Dir: ${widget.direccion}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                    ),
-                  ),
-
-// 🚕 Mostrar requerimientos únicamente cuando existan
-                  if (widget.requerimientos.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-
-                    Text(
-                      'REQUERIMIENTOS:',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.orange.shade900,
-                      ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: widget.requerimientos.map((requerimiento) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: Colors.orange.shade300,
-                            ),
-                          ),
-                          child: Text(
-                            requerimiento,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.orange.shade900,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-
-                  const Divider(
-                    height: 16,
-                    thickness: 1,
-                  ),
-
-                  Row(
-                    mainAxisAlignment:
-                    MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Hora de solicitud:',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.black,
-                          fontWeight:
-                          FontWeight.w400,
-                        ),
-                      ),
-                      Text(
-                        horaSolicitudStr,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight:
-                          FontWeight.w500,
-                          color: Colors.black,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  if (horaAceptacionStr != null) ...[
-                    const SizedBox(height: 2),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  12, 0, 12, 9,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // CLIENTE Y ESTADO
                     Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment
-                          .spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Hora de aceptación:',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.black,
-                            fontWeight:
-                            FontWeight.w400,
-                          ),
-                        ),
-                        Text(
-                          horaAceptacionStr,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                            FontWeight.w500,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  // ⏱️ TIEMPO REPORTADO POR EL CONDUCTOR
-// No mostrar tiempos de conductores que cancelaron.
-                  if (minutosAlOrigen != null &&
-                      statusReal != 'cancelByDriverAfterAccepted' &&
-                      statusReal != 'cancelTimeIsOver' &&
-                      statusReal != 'created' &&
-                      statusReal != 'enviado') ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Tiempo reportado:',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.black,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          '$minutosAlOrigen ${minutosAlOrigen == 1 ? 'minuto' : 'minutos'}',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  // 🚨 ALERTA DE RETRASO REPORTADO POR EL CONDUCTOR
-                  if (retrasoReportado) ...[
-                    const SizedBox(height: 10),
-
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: Colors.orange.shade700,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            color: Colors.orange.shade900,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 9),
+                          child: Icon(
+                            iconoEstado,
+                            color: statusColor,
                             size: 20,
                           ),
+                        ),
 
-                          const SizedBox(width: 8),
+                        const SizedBox(width: 8),
 
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'RETRASO REPORTADO',
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 9),
+                            child: Text(
+                              widget.cliente,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: Transform.translate(
+                              offset: const Offset(12, 0),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withOpacity(0.12),
+                                  borderRadius: const BorderRadius.only(
+                                    topRight: Radius.circular(10),
+                                    bottomLeft: Radius.circular(10),
+                                  ),
+                                ),
+                                child: Text(
+                                  textoEstado,
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.orange.shade900,
+                                    color: statusColor,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
 
-                                const SizedBox(height: 4),
+                    const SizedBox(height: 4),
 
-                                Text(
-                                  motivoRetraso.isNotEmpty
-                                      ? motivoRetraso
-                                      : 'Motivo no especificado',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
+                    // BARRIO Y DIRECCIÓN
+                    Text(
+                      widget.barrio.trim().toLowerCase() ==
+                          widget.direccion.trim().toLowerCase()
+                          ? widget.barrio
+                          : '${widget.barrio} · ${widget.direccion}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+
+                    // REQUERIMIENTOS
+                    if (widget.requerimientos.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        children: widget.requerimientos.map((r) {
+                          return Container(
+                            padding:
+                            const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade50,
+                              borderRadius:
+                              BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              r,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.orange.shade900,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+
+                    const SizedBox(height: 6),
+
+                    // PLACA, TIEMPO Y ACCIONES
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 5,
+                      crossAxisAlignment:
+                      WrapCrossAlignment.center,
+                      children: [
+                        // PLACA
+                        if (placaVehiculo.isNotEmpty)
+                          Tooltip(
+                            message: 'Ver datos del conductor',
+                            child: Material(
+                              color: const Color(0xFFFFDF64),
+                              borderRadius:
+                              BorderRadius.circular(5),
+                              child: InkWell(
+                                borderRadius:
+                                BorderRadius.circular(5),
+                                onTap: () {
+                                  _mostrarDatosConductor(
+                                    idDriver: idDriver,
+                                    placaVehiculo: placaVehiculo,
+                                  );
+                                },
+                                child: Container(
+                                  padding:
+                                  const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 5,
                                   ),
-                                ),
-
-                                if (retrasoReportadoAtTimestamp != null) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Reportado: ${_formatearTimestamp(retrasoReportadoAtTimestamp)}',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.black54,
+                                  decoration: BoxDecoration(
+                                    borderRadius:
+                                    BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: const Color(
+                                        0xFFB59B35,
+                                      ),
                                     ),
                                   ),
-                                ],
+                                  child: Text(
+                                    placaFormateada,
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        // TIEMPO REPORTADO
+                        if (mostrarTiempo)
+                          Container(
+                            padding:
+                            const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.blueGrey.shade50,
+                              borderRadius:
+                              BorderRadius.circular(5),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.schedule,
+                                  size: 15,
+                                  color: Colors.blueGrey.shade700,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$minutosAlOrigen min',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.blueGrey.shade800,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
+                        // FORMA DE PAGO
+                        _metodoPagoRadio(),
+                        // RELANZAR
+                        if (puedeRelanzar)
+                          Tooltip(
+                            message: 'Relanzar servicio',
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 21,
+                              color: Colors.orange.shade800,
+                              icon: const Icon(
+                                Icons.refresh_rounded,
+                              ),
+                              onPressed: () {
+                                widget.onRelanzarServicio(
+                                  widget.travelId,
+                                  widget.cliente,
+                                  widget.barrio,
+                                  widget.direccion,
+                                  widget.celular,
+                                );
+                              },
+                            ),
+                          ),
+
+                        // OCULTAR
+                        if (puedeOcultar)
+                          Tooltip(
+                            message: 'Ocultar servicio',
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 20,
+                              color: Colors.blueGrey.shade700,
+                              icon: const Icon(
+                                Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () {
+                                confirmarAccion(
+                                  titulo: 'Ocultar servicio',
+                                  mensaje:
+                                  '¿Desea ocultar de la lista el servicio de "${widget.cliente}"?',
+                                  textoConfirmacion: 'Sí, ocultar',
+                                  color: Colors.blueGrey,
+                                  accion: () {
+                                    widget.onOcultarServicio(
+                                      widget.manualDocId,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+
+                        // CANCELAR
+                        if (puedeCancelar)
+                          Tooltip(
+                            message: 'Cancelar servicio',
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 21,
+                              color: Colors.red.shade700,
+                              icon: const Icon(
+                                Icons.cancel_outlined,
+                              ),
+                              onPressed: () {
+                                confirmarAccion(
+                                  titulo: 'Cancelar solicitud',
+                                  mensaje:
+                                  '¿Desea cancelar y remover la tarjeta de "${widget.cliente}"?',
+                                  textoConfirmacion: 'Sí, cancelar',
+                                  color: Colors.red.shade700,
+                                  accion: () {
+                                    widget.onCancelarServicio(
+                                      widget.travelId,
+                                      widget.manualDocId,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+
+                    // ALERTA COMPACTA DE RETRASO
+                    if (retrasoReportado) ...[
+                      const SizedBox(height: 5),
+
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade50,
+                          borderRadius:
+                          BorderRadius.circular(6),
+                          border: Border.all(
+                            color: Colors.orange.shade300,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: Colors.orange.shade900,
+                              size: 18,
+                            ),
+
+                            const SizedBox(width: 6),
+
+                            Expanded(
+                              child: Text(
+                                'Retraso: '
+                                    '${motivoRetraso.isNotEmpty ? motivoRetraso : "Motivo no especificado"}'
+                                    '${retrasoReportadoAtTimestamp != null ? " · ${_formatearTimestamp(retrasoReportadoAtTimestamp)}" : ""}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.orange.shade900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 5),
+
+                    // SEGUIMIENTO EN UNA SOLA FRANJA
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F6F8),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Wrap(
+                        spacing: 14,
+                        runSpacing: 5,
+                        children: [
+                          _horaCompactaRadio(
+                            'Solicitud',
+                            widget.createdAt,
+                          ),
+
+                          if (acceptedAtTimestamp != null)
+                            _horaCompactaRadio(
+                              'Aceptó',
+                              acceptedAtTimestamp,
+                            ),
+
+                          if (driverWaitingAtTimestamp != null)
+                            _horaCompactaRadio(
+                              'Puerta',
+                              driverWaitingAtTimestamp,
+                            ),
+
+                          if (horaInicioViajeTimestamp != null)
+                            _horaCompactaRadio(
+                              'Inicio',
+                              horaInicioViajeTimestamp,
+                            ),
+
+                          if (finishedAtTimestamp != null)
+                            _horaCompactaRadio(
+                              'Finalizó',
+                              finishedAtTimestamp,
+                            ),
                         ],
                       ),
                     ),
                   ],
-
-                  // 🚪 HORA EN PUERTA
-                  if (horaPuertaStr != null) ...[
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Hora en puerta:',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.black,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        Text(
-                          horaPuertaStr,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  if (horaInicioStr != null) ...[
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment
-                          .spaceBetween,
-                      children: [
-                        const Text(
-                          'Hora de inicio:',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.black,
-                            fontWeight:
-                            FontWeight.w400,
-                          ),
-                        ),
-                        Text(
-                          horaInicioStr,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                            FontWeight.w500,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  if (horaFinStr != null) ...[
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment
-                          .spaceBetween,
-                      children: [
-                        const Text(
-                          'Hora de finalización:',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.black,
-                            fontWeight:
-                            FontWeight.w400,
-                          ),
-                        ),
-                        Text(
-                          horaFinStr,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                            FontWeight.w500,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(width: 30),
+  Widget _metodoPagoRadio() {
+    final String metodo = widget.metodoPago.trim();
 
-            // ============================================
-            // ESTADO / PLACA / ACCIONES
-            // ============================================
+    Color color = Colors.blueGrey.shade700;
+    IconData icono = Icons.payments_outlined;
 
-            Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.end,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: statusColor,
-                      width: 2,
-                    ),
-                  ),
-                  child: Text(
-                    textoEstado,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (placaVehiculo.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+    switch (metodo.toLowerCase()) {
+      case 'efectivo':
+        color = Colors.green.shade700;
+        icono = Icons.payments_outlined;
+        break;
 
-                  const Text(
-                    'Placa',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black,
-                    ),
-                  ),
+      case 'nequi':
+        color = Colors.purple.shade700;
+        icono = Icons.phone_android_rounded;
+        break;
 
-                  const SizedBox(height: 3),
+      case 'daviplata':
+        color = Colors.red.shade700;
+        icono = Icons.account_balance_wallet_outlined;
+        break;
 
-                  Tooltip(
-                    message: 'Ver datos del conductor',
-                    child: InkWell(
-                      mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: () {
-                        _mostrarDatosConductor(
-                          idDriver: idDriver,
-                          placaVehiculo: placaVehiculo,
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: Colors.black87,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          placaVehiculo.length >= 6
-                              ? '${placaVehiculo.substring(0, 3)}-${placaVehiculo.substring(3)}'
-                              : placaVehiculo,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            color: Colors.black,
-                            fontSize: 14,
-                            letterSpacing: 1.3,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
+      case 'llave':
+        color = Colors.blue.shade700;
+        icono = Icons.key_rounded;
+        break;
+    }
 
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: color.withOpacity(0.20),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icono,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            metodo.isEmpty ? 'No registrado' : metodo,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-                    // 🔄 RELANZAR
+  Widget _horaCompactaRadio(
+      String titulo,
+      dynamic timestamp,
+      ) {
+    final fechaCompleta = _formatearTimestamp(timestamp);
 
-                    if ((statusReal == 'created' ||
-                        statusReal == 'cancelByDriverAfterAccepted' ||
-                        statusReal == 'cancelTimeIsOver') &&
-                        widget.travelId.isNotEmpty) ...[
-                      Tooltip(
-                        message:
-                        'Re-lanzar servicio',
-                        child: InkWell(
-                          onTap: () =>
-                              widget.onRelanzarServicio(
-                                widget.travelId,
-                                widget.cliente,
-                                widget.barrio,
-                                widget.direccion,
-                                widget.celular,
-                              ),
-                          child: Container(
-                            padding:
-                            const EdgeInsets.all(
-                                4),
-                            decoration:
-                            BoxDecoration(
-                              color:
-                              Colors.orange[800],
-                              borderRadius:
-                              BorderRadius
-                                  .circular(6),
-                            ),
-                            child: const Icon(
-                              Icons.refresh,
-                              size: 13,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
+    final coincidencia = RegExp(
+      r'\b\d{1,2}:\d{2}\b',
+    ).firstMatch(fechaCompleta);
 
-                      const SizedBox(width: 4),
-                    ],
+    final hora = coincidencia?.group(0) ?? fechaCompleta;
 
-// 👁️ OCULTAR SERVICIO CANCELADO POR EL CONDUCTOR
-                    if ((statusReal == 'cancelByDriverAfterAccepted' ||
-                        statusReal == 'cancelTimeIsOver') &&
-                        widget.manualDocId.isNotEmpty) ...[
-                      Tooltip(
-                        message: 'Ocultar servicio',
-                        child: InkWell(
-                          onTap: () {
-                            showDialog(
-                              context: context,
-                              builder: (dialogCtx) => AlertDialog(
-                                title: const Text('Ocultar servicio'),
-                                content: Text(
-                                  '¿Desea ocultar de la lista el servicio de "${widget.cliente}"?',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(dialogCtx),
-                                    child: const Text('No'),
-                                  ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.blueGrey,
-                                    ),
-                                    onPressed: () {
-                                      Navigator.pop(dialogCtx);
-
-                                      widget.onOcultarServicio(
-                                        widget.manualDocId,
-                                      );
-                                    },
-                                    child: const Text(
-                                      'Sí, ocultar',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Colors.blueGrey[700],
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Icon(
-                              Icons.visibility_off_outlined,
-                              size: 13,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(width: 4),
-                    ],
-
-                    // ❌ CANCELAR
-// No se muestra si el viaje ya inició
-// o si ya fue cancelado por el conductor.
-                    if (statusReal != 'started' &&
-                        statusReal != 'cancelByDriverAfterAccepted' &&
-                        statusReal != 'cancelTimeIsOver')
-                      Tooltip(
-                        message:
-                        'Cancelar y ocultar solicitud',
-                      child: InkWell(
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (dialogCtx) =>
-                                AlertDialog(
-                                  title: const Text(
-                                    'Cancelar Solicitud',
-                                  ),
-                                  content: Text(
-                                    '¿Desea cancelar y remover la tarjeta de "${widget.cliente}"?',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(
-                                              dialogCtx),
-                                      child:
-                                      const Text('No'),
-                                    ),
-                                    ElevatedButton(
-                                      style: ElevatedButton
-                                          .styleFrom(
-                                        backgroundColor:
-                                        Colors.red,
-                                      ),
-                                      onPressed: () {
-                                        Navigator.pop(
-                                            dialogCtx);
-
-                                        widget
-                                            .onCancelarServicio(
-                                          widget.travelId,
-                                          widget.manualDocId,
-                                        );
-                                      },
-                                      child: const Text(
-                                        'Sí, cancelar',
-                                        style: TextStyle(
-                                          color:
-                                          Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                          );
-                        },
-                        child: Container(
-                          padding:
-                          const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: Colors.red[700],
-                            borderRadius:
-                            BorderRadius.circular(
-                                4),
-                          ),
-                          child: const Icon(
-                            Icons.close,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    return Tooltip(
+      message: '$titulo: $fechaCompleta',
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$titulo ',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey.shade600,
+              ),
+            ),
+            TextSpan(
+              text: hora,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.blueGrey.shade800,
+              ),
             ),
           ],
         ),

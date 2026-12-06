@@ -111,6 +111,9 @@ flutter:
     - assets/
     - assets/audio/emergencia_tone.mp3
     - assets/audio/notificacion_whatsApp.mp3
+    - assets/audio/radio_aceptado.mp3
+    - assets/audio/radio_puerta.mp3
+    - assets/audio/radio_cancelado.mp3
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
