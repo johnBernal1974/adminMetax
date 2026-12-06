@@ -16,6 +16,7 @@ import '../../src/color.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import '../../widget/formulario_sancion_manual.dart';
 
 
 class DriverDetailPage extends StatefulWidget {
@@ -491,6 +492,12 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
             sancionadoHasta.isAfter(ahora);
 
     final bool tienePendiente = horasPendientes > 0;
+    final bool puedeSancionar = const {
+      'master',
+      'operadorfull',
+      'operador1',
+      'operador2',
+    }.contains(rol?.trim().toLowerCase());
 
     String formatearFecha(DateTime fecha) {
       final local = fecha.toUtc().subtract(
@@ -744,6 +751,43 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
             );
           },
         ),
+
+        const SizedBox(height: 24),
+
+        // SANCIONES MANUALES
+        if (puedeSancionar)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: const Icon(
+              Icons.gavel_rounded,
+              size: 20,
+            ),
+            label: const Text(
+              'Aplicar sanción manual',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            onPressed: () async {
+              await FormularioSancionManual.mostrar(
+                context,
+                conductorId: widget.driver.id,
+                nombreConductor:
+                '${widget.driver.the01Nombres} '
+                    '${widget.driver.the02Apellidos}',
+              );
+            },
+          ),
 
         const SizedBox(height: 24),
       ],
@@ -4286,20 +4330,28 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
 
   void getOperadorInfo() async {
     var user = _authProvider.getUser();
+
     if (user != null) {
       operador = await _operadorProvider.getById(user.uid);
+
+      if (!mounted) return;
+
       if (operador != null) {
-        rol = operador?.the20Rol;
-        nameOperador =operador?.the01Nombres;
-        apellidosOperador= operador?.the02Apellidos;
-        if(rol == "Master" || rol == "Recarga Carros"){
-          setState(() {
-            isRecargasvisible = true;
-          });
-        }
+        setState(() {
+          rol = operador?.the20Rol;
+          nameOperador = operador?.the01Nombres;
+          apellidosOperador = operador?.the02Apellidos;
+
+          isRecargasvisible =
+              rol == "Master" || rol == "Recarga Carros";
+        });
       }
     }
-    print('Datos del operador ***************************************** $rol, $nameOperador , $apellidosOperador');
+
+    print(
+      'Datos del operador ***************************************** '
+          '$rol, $nameOperador , $apellidosOperador',
+    );
   }
 
   Widget botonesComunicacion (context){
