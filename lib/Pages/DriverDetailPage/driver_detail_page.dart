@@ -29,6 +29,7 @@ class DriverDetailPage extends StatefulWidget {
 
 
 class _DriverDetailPageState extends State<DriverDetailPage> {
+  int _seccionSeleccionada = 0;
   final DriverProvider _driverProvider = DriverProvider();
   bool isDocumentodeidentidadVisible = false;
   bool isDocumentosVehiculoVisible = false;
@@ -418,21 +419,47 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                         /// 🔥 IMPORTANTE: PASAR DRIVER ACTUALIZADO
                         _encabezadoSeccion(driver),
 
-                        const Divider(),
+                        const SizedBox(height: 20),
 
-                        _seccionDatosGenerales(driver),
+                        _buildNavegacionSecciones(),
 
-                        const Divider(),
+                        const SizedBox(height: 24),
 
-                        _seccionDocumentosdeIdentidad(driver),
+// RESUMEN
+                        if (_seccionSeleccionada == 0)
+                          _seccionDatosGenerales(driver),
 
-                        const Divider(),
+// DOCUMENTOS
+                        if (_seccionSeleccionada == 1) ...[
+                          _seccionDocumentosdeIdentidad(driver),
+                          const SizedBox(height: 20),
+                          const Divider(),
+                          const SizedBox(height: 20),
+                          _seccionLicencia(driver),
+                        ],
 
-                        _seccionLicencia(driver),
+// VEHÍCULOS
+                        if (_seccionSeleccionada == 2)
+                          _seccionVehiculos(driver),
 
-                        const Divider(),
+// SUSCRIPCIÓN
+                        if (_seccionSeleccionada == 3)
+                          _buildTarjetaSuscripcion(driver),
 
-                        _seccionVehiculos(driver),
+// DISCIPLINA
+                        if (_seccionSeleccionada == 4)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(30),
+                              child: Text(
+                                'Gestión disciplinaria',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
 
                         const SizedBox(height: 50),
                       ],
@@ -472,38 +499,141 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
   }
 
   Widget _buildVehiculosUI(List vehiculos, Driver driver) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
-        child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final esHorizontal = constraints.maxWidth >= 1000;
+
+        // INFORMACIÓN DEL VEHÍCULO
+        Widget dato(String titulo, dynamic valor) {
+          final texto = valor?.toString().trim() ?? '';
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                texto.isEmpty ? 'No registrado' : texto,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle("Vehículos del conductor"),
-            const SizedBox(height: 10),
+            // ENCABEZADO DE LA SECCIÓN
+            Row(
+              children: [
+                const Icon(
+                  Icons.directions_car_outlined,
+                  color: Color(0xFF64748B),
+                  size: 24,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Vehículos del conductor',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1F2937),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${vehiculos.length} registrados',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
 
+            const SizedBox(height: 20),
+
+            // SIN VEHÍCULOS REGISTRADOS
             if (vehiculos.isEmpty)
-              const Text("Este conductor no tiene vehículos registrados"),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(30),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8F9FB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFE5E7EB),
+                  ),
+                ),
+                child: const Column(
+                  children: [
+                    Icon(
+                      Icons.directions_car_outlined,
+                      size: 44,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'Este conductor no tiene vehículos registrados',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
+            // VEHÍCULOS REGISTRADOS
             ...vehiculos.map((vehiculo) {
+              final isActivo =
+                  vehiculo["id"] == driver.vehiculoActivoId;
 
-              final isActivo = vehiculo["id"] == driver.vehiculoActivoId;
+              String estado =
+                  vehiculo["estado_documentos"] ?? "procesando";
 
-              /// 🔥 ESTADO
-              String estado = vehiculo["estado_documentos"] ?? "procesando";
               Color colorEstado;
               IconData iconoEstado;
 
-              /// 🔥 estados de fotos
-              String estadoDelantera =
-              (vehiculo["27_Tarjeta_Propiedad_Delantera_foto"] ?? "").toString();
+              final estadoDelantera =
+              (vehiculo[
+              "27_Tarjeta_Propiedad_Delantera_foto"
+              ] ?? "").toString();
 
-              String estadoTrasera =
-              (vehiculo["28_Tarjeta_Propiedad_Trasera_foto"] ?? "").toString();
+              final estadoTrasera =
+              (vehiculo[
+              "28_Tarjeta_Propiedad_Trasera_foto"
+              ] ?? "").toString();
 
-              bool hayCorregida =
-                  estadoDelantera == "corregida" || estadoTrasera == "corregida";
+              final hayCorregida =
+                  estadoDelantera == "corregida" ||
+                      estadoTrasera == "corregida";
 
-
+              // ESTADO DOCUMENTAL EXISTENTE
               if (hayCorregida) {
                 colorEstado = Colors.purple;
                 iconoEstado = Icons.refresh;
@@ -526,160 +656,341 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                 }
               }
 
-              /// 🔥 FALTANTES
               final faltantes = faltantesVehiculo(vehiculo);
               final incompleto = faltantes.isNotEmpty;
 
-              return InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  Navigator.pushNamed(
-                    context,
-                    "detalle_vehiculo_page",
-                    arguments: VehiculoDetailArgs(
-                      vehiculo: vehiculo,
-                      driverId: widget.driver.id,
-                    ),
-                  );
-                },
-                child: Card(
-                  color: Colors.white,
-                  margin: const EdgeInsets.symmetric(vertical: 6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: colorEstado,
-                      width: 2,
+              // NAVEGACIÓN AL DETALLE
+              void abrirDetalle() {
+                Navigator.pushNamed(
+                  context,
+                  "detalle_vehiculo_page",
+                  arguments: VehiculoDetailArgs(
+                    vehiculo: vehiculo,
+                    driverId: widget.driver.id,
+                  ),
+                );
+              }
+
+              // ICONO DEL VEHÍCULO
+              final iconoVehiculo = Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.directions_car_outlined,
+                  size: 34,
+                  color: Color(0xFF475569),
+                ),
+              );
+
+              // PLACA Y VEHÍCULO ACTIVO
+              final informacionPlaca = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${vehiculo["18_Placa"] ?? ""}',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1F2937),
+                      letterSpacing: 1,
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Row(
-                      children: [
 
-                        /// INFO
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                  if (isActivo) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'Vehículo activo',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF15803D),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
 
-                              Row(
-                                children: [
+              // ESTADO DEL VEHÍCULO
+              final indicadorEstado = Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: colorEstado.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      iconoEstado,
+                      color: colorEstado,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        estado.toUpperCase(),
+                        style: TextStyle(
+                          color: colorEstado,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
 
-                                  Expanded(
-                                    child: Text(
-                                      "Placa: ${vehiculo["18_Placa"] ?? ""}",
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 16,
-                                      ),
-                                    ),
+              // BOTÓN VER DETALLES
+              final botonDetalle = OutlinedButton.icon(
+                onPressed: abrirDetalle,
+                icon: const Icon(
+                  Icons.open_in_new,
+                  size: 17,
+                ),
+                label: const Text('Ver detalles'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF475569),
+                  side: const BorderSide(
+                    color: Color(0xFFCBD5E1),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+              );
+
+              // BOTÓN ELIMINAR
+              final botonEliminar = IconButton(
+                tooltip: 'Eliminar vehículo',
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Color(0xFFDC2626),
+                  size: 24,
+                ),
+                onPressed: () {
+                  confirmarEliminarVehiculo(
+                    driver.id,
+                    vehiculo["id"],
+                  );
+                },
+              );
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Material(
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(
+                      color: Color(0xFFE5E7EB),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: abrirDetalle,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                        children: [
+                          // DISTRIBUCIÓN PARA COMPUTADORES
+                          if (esHorizontal)
+                            Row(
+                              children: [
+                                iconoVehiculo,
+
+                                const SizedBox(width: 16),
+
+                                Expanded(
+                                  flex: 2,
+                                  child: informacionPlaca,
+                                ),
+
+                                const SizedBox(width: 16),
+
+                                Expanded(
+                                  flex: 2,
+                                  child: dato(
+                                    'Marca',
+                                    vehiculo["15_Marca"],
                                   ),
+                                ),
 
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_forever,
-                                      color: Colors.red,
-                                    ),
-                                    tooltip: "Eliminar vehículo",
-                                    onPressed: () {
+                                const SizedBox(width: 16),
 
-                                      confirmarEliminarVehiculo(
-                                        driver.id,
-                                        vehiculo["id"],
-                                      );
-
-                                    },
+                                Expanded(
+                                  child: dato(
+                                    'Modelo',
+                                    vehiculo["17_Modelo"],
                                   ),
+                                ),
 
-                                  if (isActivo)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.green,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: const Text(
-                                        "ACTIVO",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10,
-                                        ),
+                                const SizedBox(width: 16),
+
+                                indicadorEstado,
+
+                                const SizedBox(width: 20),
+
+                                botonDetalle,
+
+                                const SizedBox(width: 12),
+
+                                botonEliminar,
+                              ],
+                            )
+
+                          // DISTRIBUCIÓN PARA CELULARES
+                          else
+                            Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    iconoVehiculo,
+
+                                    const SizedBox(width: 14),
+
+                                    Expanded(
+                                      child: informacionPlaca,
+                                    ),
+
+                                    botonEliminar,
+                                  ],
+                                ),
+
+                                const SizedBox(height: 18),
+
+                                Row(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: dato(
+                                        'Marca',
+                                        vehiculo["15_Marca"],
                                       ),
                                     ),
-                                ],
-                              ),
 
-                              const SizedBox(height: 6),
+                                    const SizedBox(width: 12),
 
-                              Text("Marca: ${vehiculo["15_Marca"] ?? ""}"),
-                              Text("Modelo: ${vehiculo["17_Modelo"] ?? ""}"),
-
-                              /// 🔥 FALTANTES
-                              if (incompleto) ...[
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: faltantes.map((f) {
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.red.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: Colors.red),
+                                    Expanded(
+                                      child: dato(
+                                        'Modelo',
+                                        vehiculo["17_Modelo"],
                                       ),
-                                      child: Text(
-                                        "Falta $f",
-                                        style: const TextStyle(
-                                          color: Colors.red,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    );
-                                  }).toList(),
+                                    ),
+                                  ],
+                                ),
+
+                                const SizedBox(height: 16),
+
+                                indicadorEstado,
+
+                                const SizedBox(height: 16),
+
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: botonDetalle,
                                 ),
                               ],
-                            ],
-                          ),
-                        ),
+                            ),
 
-                        /// ESTADO
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: colorEstado.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(iconoEstado, color: colorEstado, size: 18),
-                              const SizedBox(width: 5),
-                              Text(
-                                estado.toUpperCase(),
-                                style: TextStyle(
-                                  color: colorEstado,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
+                          // DOCUMENTOS FALTANTES
+                          if (incompleto) ...[
+                            const SizedBox(height: 14),
+
+                            const Divider(
+                              color: Color(0xFFE5E7EB),
+                            ),
+
+                            const SizedBox(height: 8),
+
+                            const Text(
+                              'Información pendiente',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: faltantes.map((f) {
+                                return Container(
+                                  padding:
+                                  const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF2F2),
+                                    borderRadius:
+                                    BorderRadius.circular(7),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.warning_amber_rounded,
+                                        color: Color(0xFFDC2626),
+                                        size: 15,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          'Falta $f',
+                                          style: const TextStyle(
+                                            color: Color(0xFFDC2626),
+                                            fontSize: 11,
+                                            fontWeight:
+                                            FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               );
             }).toList(),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -722,142 +1033,397 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
     return faltantes;
   }
 
+  Widget _buildNavegacionSecciones() {
+    const titulos = [
+      'Resumen',
+      'Documentos',
+      'Vehículos',
+      'Suscripción',
+      'Disciplina',
+    ];
+
+    const iconos = [
+      Icons.dashboard_outlined,
+      Icons.description_outlined,
+      Icons.directions_car_outlined,
+      Icons.credit_card,
+      Icons.gavel_outlined,
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8F9FB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final esMobile = constraints.maxWidth < 750;
+
+          Widget pestan(int index) {
+            final seleccionada =
+                _seccionSeleccionada == index;
+
+            return Material(
+              color: seleccionada
+                  ? Theme.of(context).primaryColor
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  if (_seccionSeleccionada != index) {
+                    setState(() {
+                      _seccionSeleccionada = index;
+                    });
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment:
+                    MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        iconos[index],
+                        size: 20,
+                        color: seleccionada
+                            ? Colors.white
+                            : const Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        titulos[index],
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: seleccionada
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: seleccionada
+                              ? Colors.white
+                              : const Color(0xFF475569),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
+          if (esMobile) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(
+                  titulos.length,
+                      (index) => Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: pestan(index),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return Row(
+            children: List.generate(
+              titulos.length,
+                  (index) => Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                  ),
+                  child: pestan(index),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
 
   Widget _encabezadoSeccion(Driver driver) {
+    final fechaRegistro = driver.the10FechaRegistroTimestamp != null
+        ? DateFormat('dd/MM/yyyy HH:mm')
+        .format(driver.the10FechaRegistroTimestamp!.toDate())
+        : (driver.the10FechaRegistroString?.isNotEmpty == true
+        ? driver.the10FechaRegistroString!
+        : 'No disponible');
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        double screenWidth = constraints.maxWidth;
-        double fontSize = screenWidth < 600 ? 12.0 : 16.0;
-        bool isMobile = screenWidth < 600;
+        final isMobile = constraints.maxWidth < 600;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (driver.the38EstaBloqueado == true)
+            if (driver.the38EstaBloqueado == true) ...[
               _buildBloqueadoBanner(isMobile),
-            Text(
-              driver.id, // ✅
-              style: TextStyle(fontSize: fontSize),
-            ),
+              const SizedBox(height: 16),
+            ],
 
-            isMobile
-                ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    Text(
-                      '${driver.the01Nombres} ${driver.the02Apellidos}', // ✅
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+            // IDENTIFICACIÓN DEL CONDUCTOR
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(isMobile ? 16 : 24),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8F9FB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFFE5E7EB),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: isMobile ? 72 : 96,
+                        height: isMobile ? 72 : 96,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFFE5E7EB),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: (driver.image ?? '').trim().isNotEmpty
+                            ? Image.network(
+                          driver.image!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.person_outline,
+                              color: Color(0xFF64748B),
+                              size: 38,
+                            );
+                          },
+                        )
+                            : const Icon(
+                          Icons.person_outline,
+                          color: Color(0xFF64748B),
+                          size: 38,
+                        ),
                       ),
-                    ),
-                    Text(
-                      driver.the10FechaRegistroTimestamp != null
-                          ? 'Conductor desde: ${DateFormat('dd/MM/yyyy HH:mm').format(driver.the10FechaRegistroTimestamp!.toDate())}'
-                          : (driver.the10FechaRegistroString != null &&
-                          driver.the10FechaRegistroString!.isNotEmpty
-                          ? 'Conductor desde: ${driver.the10FechaRegistroString}'
-                          : 'Conductor desde: no disponible'),
-                      style: TextStyle(fontSize: fontSize),
-                    ),
-                  ],
-                ),
 
-                Divider(),
+                      const SizedBox(width: 16),
 
-                _buildInfoEstadoConductor(
-                  'Conectado:',
-                  driver.the00_is_active ?? false, // ✅
-                  fontSize,
-                ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${driver.the01Nombres} '
+                                  '${driver.the02Apellidos}',
+                              style: TextStyle(
+                                fontSize: isMobile ? 20 : 26,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF1F2937),
+                              ),
+                            ),
 
-                _buildInfoEstadoConductor(
-                  'Trabajando:',
-                  driver.the00_is_working ?? false, // ✅
-                  fontSize,
-                ),
+                            const SizedBox(height: 5),
 
-                _buildInfoRowHorizontal(
-                  'Crédito disponible',
-                  _formatearNumero(driver.the32SaldoRecarga), // ✅
-                ),
+                            Text(
+                              'Conductor desde: $fechaRegistro',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.black54,
+                              ),
+                            ),
 
-                const SizedBox(height: 20),
+                            const SizedBox(height: 5),
 
-                Container(
-                  alignment: Alignment.center,
-                  width: 200,
-                  child: _buildVerificationStatus(driver, fontSize),
-                ),
-              ],
-            )
-                : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${driver.the01Nombres} ${driver.the02Apellidos}', // ✅
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
+                            SelectableText(
+                              'ID: ${driver.id}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.black45,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      driver.the10FechaRegistroTimestamp != null
-                          ? 'Conductor desde: ${DateFormat('dd/MM/yyyy HH:mm').format(driver.the10FechaRegistroTimestamp!.toDate())}'
-                          : (driver.the10FechaRegistroString != null &&
-                          driver.the10FechaRegistroString!.isNotEmpty
-                          ? 'Conductor desde: ${driver.the10FechaRegistroString}'
-                          : 'Conductor desde: no disponible'),
-                      style: TextStyle(fontSize: fontSize),
-                    ),
+
+                      if (!isMobile)
+                        _buildVerificationStatus(driver, 13),
+                    ],
+                  ),
+
+                  if (isMobile) ...[
+                    const SizedBox(height: 16),
+                    _buildVerificationStatus(driver, 12),
                   ],
-                ),
 
-                Column(
-                  children: [
-                    _buildInfoEstadoConductor(
-                      'Conectado:',
-                      driver.the00_is_active ?? false, // ✅
-                      fontSize,
-                    ),
-                    _buildInfoEstadoConductor(
-                      'Trabajando:',
-                      driver.the00_is_working ?? false, // ✅
-                      fontSize,
-                    ),
-                  ],
-                ),
+                  const SizedBox(height: 20),
 
-                _buildInfoRow(
-                  'Crédito disponible',
-                  _formatearNumero(driver.the32SaldoRecarga), // ✅
-                ),
+                  const Divider(
+                    color: Color(0xFFE5E7EB),
+                  ),
 
+                  const SizedBox(height: 12),
 
-                _buildVerificationStatus(driver, fontSize),
-              ],
-            ),
+                  // INDICADORES OPERATIVOS
+                  LayoutBuilder(
+                    builder: (context, innerConstraints) {
+                      final columnas = innerConstraints.maxWidth < 600
+                          ? 2
+                          : innerConstraints.maxWidth < 1000
+                          ? 3
+                          : 6;
 
-            const SizedBox(height: 20),
+                      final ancho = (
+                          (innerConstraints.maxWidth - (columnas - 1) * 12) /
+                              columnas
+                      ).floorToDouble();
 
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 450,
-                ),
-                child: _buildTarjetaSuscripcion(driver),
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          SizedBox(
+                            width: ancho,
+                            child: _indicadorCabecera(
+                              titulo: 'Viajes',
+                              valor: driver.the30NumeroViajes.toString(),
+                              icono: Icons.route,
+                              color: const Color(0xFF263341),
+                            ),
+                          ),
+
+                          SizedBox(
+                            width: ancho,
+                            child: _indicadorCabecera(
+                              titulo: 'Calificación',
+                              valor: averageRating.toStringAsFixed(1),
+                              icono: Icons.star_rounded,
+                              color: const Color(0xFFD97706),
+                            ),
+                          ),
+
+                          SizedBox(
+                            width: ancho,
+                            child: _indicadorCabecera(
+                              titulo: 'Cancelaciones',
+                              valor: driver.the40NumeroCancelaciones.toString(),
+                              icono: Icons.cancel_outlined,
+                              color: const Color(0xFFDC2626),
+                            ),
+                          ),
+
+                          SizedBox(
+                            width: ancho,
+                            child: _indicadorCabecera(
+                              titulo: 'Conectado',
+                              valor: driver.the00_is_active == true
+                                  ? 'Sí'
+                                  : 'No',
+                              icono: Icons.wifi,
+                              color: driver.the00_is_active == true
+                                  ? Colors.green
+                                  : Colors.grey,
+                            ),
+                          ),
+
+                          SizedBox(
+                            width: ancho,
+                            child: _indicadorCabecera(
+                              titulo: 'Trabajando',
+                              valor: driver.the00_is_working == true
+                                  ? 'Sí'
+                                  : 'No',
+                              icono: Icons.directions_car,
+                              color: driver.the00_is_working == true
+                                  ? Colors.green
+                                  : Colors.grey,
+                            ),
+                          ),
+
+                          SizedBox(
+                            width: ancho,
+                            child: _indicadorCabecera(
+                              titulo: 'Crédito disponible',
+                              valor: _formatearNumero(
+                                driver.the32SaldoRecarga,
+                              ),
+                              icono: Icons.account_balance_wallet_outlined,
+                              color: const Color(0xFF263341),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
-
           ],
         );
       },
+    );
+  }
+
+  Widget _indicadorCabecera({
+    required String titulo,
+    required String valor,
+    required IconData icono,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icono,
+            color: color,
+            size: 22,
+          ),
+
+          const SizedBox(height: 10),
+
+          Text(
+            titulo,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.black54,
+            ),
+          ),
+
+          const SizedBox(height: 5),
+
+          Text(
+            valor,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -886,7 +1452,8 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
       'cortesia': 'Cortesía',
     };
 
-    final tipo = tipos[driver.suscripcionTipo] ?? 'No asignada';
+    final tipo =
+        tipos[driver.suscripcionTipo] ?? 'No asignada';
 
     final ultimoDia = hasta == null
         ? 'No asignado'
@@ -896,138 +1463,412 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
       ),
     );
 
-    final colorEstado = vigente ? Colors.green : Colors.orange;
+    final colorEstado = vigente
+        ? const Color(0xFF15803D)
+        : estado == 'Vencida'
+        ? const Color(0xFFDC2626)
+        : estado == 'Sin suscripción'
+        ? const Color(0xFF64748B)
+        : const Color(0xFFD97706);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final diasRestantes = vigente && hasta != null
+        ? (hasta.difference(ahora).inSeconds / 86400).ceil()
+        : 0;
+
+    final fechaInicio = desde == null
+        ? 'No asignada'
+        : DateFormat('dd/MM/yyyy').format(
+      desde.toUtc().subtract(
+        const Duration(hours: 5),
+      ),
+    );
+
+    final puedeRegistrarPago = isRecargasvisible &&
+        driver.verificacionStatus == 'activado' &&
+        !driver.the38EstaBloqueado;
+
+    // COMPONENTE REUTILIZABLE PARA LOS INDICADORES
+    Widget dato({
+      required String titulo,
+      required String valor,
+      Color color = const Color(0xFF1F2937),
+      double fontSize = 15,
+    }) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            titulo,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            valor,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      );
+    }
+
+    // ESTADO DE LA SUSCRIPCIÓN
+    Widget estadoSuscripcion() {
+      return Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: 5,
+        ),
+        decoration: BoxDecoration(
+          color: colorEstado.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Suscripción Meta X',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+            Icon(
+              vigente
+                  ? Icons.check_circle_outline
+                  : estado == 'Vencida'
+                  ? Icons.event_busy
+                  : Icons.access_time,
+              color: colorEstado,
+              size: 15,
             ),
-
-            const Divider(),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Estado'),
-                Text(
-                  estado,
-                  style: TextStyle(
-                    color: colorEstado,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Tipo de suscripción'),
-                Text(tipo),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Último día de vigencia'),
-                Text(ultimoDia),
-              ],
-            ),
-            if (isRecargasvisible &&
-                driver.verificacionStatus == 'activado' &&
-                !driver.the38EstaBloqueado) ...[
-
-              const SizedBox(height: 20),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    _mostrarRegistroPagoSuscripcion(driver);
-                  },
-                  icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Registrar pago de suscripción'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).primaryColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    constraints: const BoxConstraints(
-                      maxWidth: 650,
-                    ),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(20),
-                      ),
-                    ),
-                    builder: (context) {
-                      return Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: Colors.grey,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-
-                              const SizedBox(height: 12),
-
-                              _buildHistorialSuscripciones(driver),
-
-                              const SizedBox(height: 10),
-
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('Cerrar'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-                icon: const Icon(Icons.history),
-                label: const Text('Historial de suscripciones'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                estado,
+                style: TextStyle(
+                  color: colorEstado,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
+        ),
+      );
+    }
+
+    // ENCABEZADO
+    Widget encabezado() {
+      return Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3D6),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.credit_card,
+              color: Color(0xFFB7791F),
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Suscripción Meta X',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1F2937),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                estadoSuscripcion(),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    // BOTÓN REGISTRAR PAGO
+    Widget botonPago(bool horizontal) {
+      return ElevatedButton.icon(
+        onPressed: () {
+          _mostrarRegistroPagoSuscripcion(driver);
+        },
+        icon: const Icon(
+          Icons.payments_outlined,
+          size: 18,
+        ),
+        label: Text(
+          horizontal
+              ? 'Registrar pago'
+              : 'Registrar pago de suscripción',
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Theme.of(context).primaryColor,
+          foregroundColor: Colors.white,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontal ? 14 : 12,
+            vertical: 14,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
+
+    // BOTÓN HISTORIAL
+    Widget botonHistorial(bool horizontal) {
+      return OutlinedButton.icon(
+        onPressed: () {
+          showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            constraints: const BoxConstraints(
+              maxWidth: 650,
+            ),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+            ),
+            builder: (context) {
+              return Padding(
+                padding: const EdgeInsets.all(12),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey,
+                          borderRadius:
+                          BorderRadius.circular(10),
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      _buildHistorialSuscripciones(driver),
+
+                      const SizedBox(height: 10),
+
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(context),
+                        child: const Text('Cerrar'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+        icon: const Icon(
+          Icons.history,
+          size: 18,
+        ),
+        label: Text(
+          horizontal
+              ? 'Historial'
+              : 'Historial de suscripciones',
+        ),
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontal ? 14 : 12,
+            vertical: 14,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(
+          color: Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final horizontal =
+                constraints.maxWidth >= 1150;
+
+            // DISEÑO HORIZONTAL PARA COMPUTADORES
+            if (horizontal) {
+              return Row(
+                crossAxisAlignment:
+                CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: encabezado(),
+                  ),
+
+                  const SizedBox(width: 16),
+
+                  Expanded(
+                    flex: 2,
+                    child: dato(
+                      titulo: 'Tipo de suscripción',
+                      valor: tipo,
+                    ),
+                  ),
+
+                  const SizedBox(width: 16),
+
+                  Expanded(
+                    flex: 2,
+                    child: dato(
+                      titulo: 'Tiempo restante',
+                      valor: vigente
+                          ? '$diasRestantes días'
+                          : '—',
+                      color: colorEstado,
+                      fontSize: 22,
+                    ),
+                  ),
+
+                  const SizedBox(width: 16),
+
+                  Expanded(
+                    flex: 2,
+                    child: dato(
+                      titulo: 'Fecha de inicio',
+                      valor: fechaInicio,
+                    ),
+                  ),
+
+                  const SizedBox(width: 16),
+
+                  Expanded(
+                    flex: 2,
+                    child: dato(
+                      titulo: 'Último día de vigencia',
+                      valor: ultimoDia,
+                    ),
+                  ),
+
+                  const SizedBox(width: 16),
+
+                  if (puedeRegistrarPago) ...[
+                    botonPago(true),
+                    const SizedBox(width: 10),
+                  ],
+
+                  botonHistorial(true),
+                ],
+              );
+            }
+
+            // DISEÑO VERTICAL PARA PANTALLAS PEQUEÑAS
+            return Column(
+              crossAxisAlignment:
+              CrossAxisAlignment.start,
+              children: [
+                encabezado(),
+
+                const SizedBox(height: 16),
+                const Divider(
+                  color: Color(0xFFE5E7EB),
+                ),
+                const SizedBox(height: 16),
+
+                Row(
+                  crossAxisAlignment:
+                  CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: dato(
+                        titulo: 'Tipo de suscripción',
+                        valor: tipo,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: dato(
+                        titulo: 'Tiempo restante',
+                        valor: vigente
+                            ? '$diasRestantes días'
+                            : '—',
+                        color: colorEstado,
+                        fontSize: 24,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8F9FB),
+                    borderRadius:
+                    BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: dato(
+                          titulo: 'Fecha de inicio',
+                          valor: fechaInicio,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: dato(
+                          titulo: 'Último día de vigencia',
+                          valor: ultimoDia,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                if (puedeRegistrarPago) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: botonPago(false),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                SizedBox(
+                  width: double.infinity,
+                  child: botonHistorial(false),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1907,79 +2748,483 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
   Widget _seccionDatosGenerales(Driver driver) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        double screenWidth = constraints.maxWidth;
-        double fontSize = screenWidth < 600 ? 12.0 : 16.0;
-        bool isMobile = screenWidth < 600;
+        final esHorizontal = constraints.maxWidth >= 1050;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildSectionTitle('Datos Generales'),
-                botonesComunicacion(context),
-              ],
+        // ESTILO COMÚN DE LAS TARJETAS
+        Widget tarjeta({
+          required String titulo,
+          required IconData icono,
+          required Widget contenido,
+        }) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFE5E7EB),
+              ),
             ),
-
-            if (isMobile) Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildInfoColumns(driver), // ✅
-
-                const SizedBox(height: 25),
-
-                _buildActionButtonRow(context), // (no usa driver directamente)
-
-                const SizedBox(height: 25),
-
                 Row(
                   children: [
-                    _buildPhotoStack(driver), // ✅
-                    const SizedBox(width: 25),
-                    _buildButtonRowAceptarRechazarFotoPerfil(context),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                ComentariosAdminWidget(
-                  driverId: widget.driver.id,
-                  nombreOperador: "${nameOperador ?? ''} ${apellidosOperador ?? ''}".trim(),
-                ),
-              ],
-            ) else Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    _buildPhotoStack(driver), // ✅
-                    const SizedBox(height: 30),
-                    _buildButtonRowAceptarRechazarFotoPerfil(context),
-                  ],
-                ),
-
-                const SizedBox(width: 50),
-
-                _buildInfoColumns(driver), // ✅
-
-                const SizedBox(width: 150),
-
-                _buildActionButtonColumn(context),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 400), // 🔥 ancho máximo
-                      child: ComentariosAdminWidget(
-                        driverId: widget.driver.id,
-                        nombreOperador:
-                        "${nameOperador ?? ''} ${apellidosOperador ?? ''}".trim(),
+                    Icon(
+                      icono,
+                      color: const Color(0xFF64748B),
+                      size: 21,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        titulo,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F2937),
+                        ),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Divider(
+                  color: Color(0xFFE5E7EB),
+                ),
+                const SizedBox(height: 12),
+                contenido,
+              ],
+            ),
+          );
+        }
+
+        // PRESENTACIÓN DE LOS DATOS
+        Widget dato(String titulo, Object? valor) {
+          final texto = valor?.toString().trim() ?? '';
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                SelectableText(
+                  texto.isEmpty ? 'No registrado' : texto,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1F2937),
                   ),
                 ),
               ],
             ),
+          );
+        }
+
+        // ESTILO COMÚN DE LOS BOTONES
+        Widget boton({
+          required String titulo,
+          required IconData icono,
+          required Color color,
+          required VoidCallback accion,
+          bool outlined = false,
+        }) {
+          return SizedBox(
+            width: double.infinity,
+            child: outlined
+                ? OutlinedButton.icon(
+              onPressed: accion,
+              icon: Icon(icono, size: 18),
+              label: Text(
+                titulo,
+                textAlign: TextAlign.center,
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: color,
+                side: BorderSide(color: color),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            )
+                : ElevatedButton.icon(
+              onPressed: accion,
+              icon: Icon(icono, size: 18),
+              label: Text(
+                titulo,
+                textAlign: TextAlign.center,
+              ),
+              style: ElevatedButton.styleFrom(
+                elevation: 0,
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            ),
+          );
+        }
+
+        // ESTADO DE LA FOTOGRAFÍA
+        final estadoFoto =
+            driver.the29FotoPerfil?.toString().trim() ?? '';
+
+        final colorFoto =
+        getStatusColorFotos(driver.the29FotoPerfil);
+
+        // TARJETA DE DATOS DEL CONDUCTOR
+        final tarjetaDatos = tarjeta(
+          titulo: 'Datos del conductor',
+          icono: Icons.badge_outlined,
+          contenido: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              dato(
+                'Fecha de activación',
+                driver.the12FechaActivacion,
+              ),
+              dato(
+                'Activado por',
+                driver.the13NombreActivador,
+              ),
+              dato(
+                'Correo electrónico',
+                driver.the06Email,
+              ),
+              const Text(
+                'Celular',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      '${driver.the07Celular}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+                  ),
+                  if (rol == 'Master')
+                    IconButton(
+                      tooltip: 'Cambiar celular',
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.blue,
+                        size: 20,
+                      ),
+                      onPressed: () =>
+                          _cambiarCelularConductor(driver),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        // TARJETA DE GESTIÓN ADMINISTRATIVA
+        final tarjetaAdministrativa = tarjeta(
+          titulo: 'Gestión administrativa',
+          icono: Icons.admin_panel_settings_outlined,
+          contenido: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Acciones sobre la cuenta',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF475569),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: boton(
+                      titulo: 'Bloquear',
+                      icono: Icons.block,
+                      color: const Color(0xFFDC2626),
+                      accion: () {
+                        _showConfirmationDialogBloquearusuario(
+                          context,
+                          "¿Está seguro de bloquear este conductor?",
+                          true,
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: boton(
+                      titulo: 'Activar',
+                      icono: Icons.check_circle_outline,
+                      color: const Color(0xFF16A34A),
+                      accion: () {
+                        validarAntesDeActivar(context);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+              const Divider(
+                color: Color(0xFFE5E7EB),
+              ),
+              const SizedBox(height: 12),
+
+              // VALIDACIÓN DE LA FOTO DE PERFIL
+              const Text(
+                'Fotografía de perfil',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colorFoto.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: colorFoto,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        estadoFoto.isEmpty
+                            ? 'Sin estado registrado'
+                            : estadoFoto[0].toUpperCase() +
+                            estadoFoto.substring(1),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorFoto,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: boton(
+                      titulo: 'Aceptar',
+                      icono: Icons.check_circle_outline,
+                      color: const Color(0xFF15803D),
+                      outlined: true,
+                      accion: () {
+                        _showConfirmationFotoPerfil(
+                          context,
+                          "¿Aceptar la foto de perfil?",
+                          "aceptada",
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: boton(
+                      titulo: 'Rechazar',
+                      icono: Icons.block,
+                      color: const Color(0xFFDC2626),
+                      outlined: true,
+                      accion: () {
+                        _showConfirmationFotoPerfil(
+                          context,
+                          "¿Está seguro de rechazar la foto de perfil?",
+                          "rechazada",
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              boton(
+                titulo: 'Solicitar corrección de foto',
+                icono: Icons.warning_amber_rounded,
+                color: const Color(0xFFD97706),
+                outlined: true,
+                accion: () async {
+                  try {
+                    showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) => const AlertDialog(
+                        content: Row(
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(width: 15),
+                            Expanded(
+                              child: Text(
+                                'Enviando solicitud...',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+
+                    final telefono =
+                        widget.driver.the07Celular;
+
+                    final nombre =
+                        widget.driver.the01Nombres;
+
+                    final functions =
+                    FirebaseFunctions.instanceFor(
+                      region: 'us-central1',
+                    );
+
+                    await functions
+                        .httpsCallable(
+                      'enviarCorreccionDocumentos',
+                    )
+                        .call({
+                      "telefono": telefono,
+                      "nombre": nombre,
+                    });
+
+                    if (!context.mounted) return;
+
+                    Navigator.pop(context);
+
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          '📲 Solicitud de corrección enviada',
+                        ),
+                      ),
+                    );
+                  } catch (e) {
+                    if (!context.mounted) return;
+
+                    Navigator.pop(context);
+
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(
+                      SnackBar(
+                        content: Text('❌ Error: $e'),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        );
+
+        // COMENTARIOS ADMINISTRATIVOS
+        final tarjetaComentarios = ComentariosAdminWidget(
+          driverId: widget.driver.id,
+          nombreOperador:
+          "${nameOperador ?? ''} ${apellidosOperador ?? ''}"
+              .trim(),
+        );
+
+        // DISTRIBUCIÓN PRINCIPAL
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Información general',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1F2937),
+                    ),
+                  ),
+                ),
+                botonesComunicacion(context),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            if (esHorizontal)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: tarjetaDatos,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 4,
+                    child: tarjetaAdministrativa,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 4,
+                    child: tarjetaComentarios,
+                  ),
+                ],
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  tarjetaDatos,
+                  const SizedBox(height: 16),
+                  tarjetaAdministrativa,
+                  const SizedBox(height: 16),
+                  tarjetaComentarios,
+                ],
+              ),
 
             const SizedBox(height: 20),
           ],
@@ -1988,665 +3233,646 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
     );
   }
 
-  Widget _seccionDocumentosdeIdentidad(Driver driver){
-    return LayoutBuilder(
-      builder: (context, constraints){
-        double screenWidth = constraints.maxWidth;
-        // Define el tamaño de la letra según el ancho de la pantalla
-        double fontSize = screenWidth < 600 ? 12.0 : 16.0;
-
-        // Define si es móvil o no
-        bool isMobile = screenWidth < 600;
-        return Column(
-          children: [
-            isMobile ?
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            isDocumentodeidentidadVisible = !isDocumentodeidentidadVisible;
-                          });
-                        },
-                        child: _buildSectionTitle('Documento de identidad')),
-
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          isDocumentodeidentidadVisible = !isDocumentodeidentidadVisible;
-                        });
-                      },
-                      icon: Icon(
-                        isDocumentodeidentidadVisible ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                        size: 30,
-                      ),
-                    ),
-                  ],
-                ),
-                Visibility(
-                  visible: isDocumentodeidentidadVisible,
-                  child: Column(
-                    children: [
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                         Column(
-                              children: [
-                                Stack(
-                                  clipBehavior: Clip.none,  // Permitir que los elementos dentro del Stack se dibujen fuera de sus límites
-                                  children: [
-                                    _buildDocumentPhoto("Cédula parte delantera", driver.fotoCedulaDelantera),
-                                    Positioned(
-                                      top: -10,  // Ajusta la posición vertical para que el círculo no quede recortado
-                                      right: -10,  // Ajusta la posición horizontal para que el círculo no quede recortado
-                                      child: Container(
-                                        width: 20,
-                                        height: 20,
-                                        decoration: BoxDecoration(
-                                          color: getStatusColorFotos(driver.the25CedulaDelanteraFoto),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                _buildTextField(driver.the01Nombres, 'Nombres', "01_Nombres"),
-                                _buildTextField(driver.the02Apellidos, 'Apellidos', "02_Apellidos"),
-                                _dropTipoDocumento (),
-                                _buildTextField(driver.the03NumeroDocumento, 'Número de Documento', "03_Numero_Documento"),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaDelantera(context, "¿Aceptar la foto del documento de identidad en su parte delantera?", "aceptada");
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.check_circle, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 25),
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaDelantera(
-                                            context,
-                                            "¿Está seguro de rechazar la foto del documento en su parte delantera?",
-                                            "rechazada",
-                                          );
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.block, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 25),
-                                Row(
-                                  children: [
-                                    SizedBox(
-                                      height: 40,
-                                      width: 40,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          Navigator.pushNamed(context, "antecedentes_page");
-
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: primary,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.add_chart_sharp, color: Colors.white, size: 30), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 25),
-                                    SizedBox(
-                                      height: 40,
-                                      width: 40,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.person_off, color: Colors.white, size: 30), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-
-                          const SizedBox(height: 20),
-                          Divider(),// Espacio entre columnas
-                          const SizedBox(height: 20),
-                          Column(
-                              children: [
-                                Stack(
-                                  clipBehavior: Clip.none,  // Permitir que los elementos dentro del Stack se dibujen fuera de sus límites
-                                  children: [
-                                    _buildDocumentPhoto("Cédula parte trasera", driver.fotoCedulaTrasera),
-                                    Positioned(
-                                      top: -10,  // Ajusta la posición vertical para que el círculo no quede recortado
-                                      right: -10,  // Ajusta la posición horizontal para que el círculo no quede recortado
-                                      child: Container(
-                                        width: 20,
-                                        height: 20,
-                                        decoration: BoxDecoration(
-                                          color: getStatusColorFotos(driver.the26CedulaTraseraFoto),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                _buildDateField(
-                                  label: 'Fecha de expedición',
-                                  key: '05_Fecha_Expedicion_Documento',
-                                  initialValue: driver.the05FechaExpedicionDocumento,
-                                ),
-                                _buildDateField(
-                                  label: 'Fecha de nacimiento',
-                                  key: '08_Fecha_Nacimiento',
-                                  initialValue: driver.the08FechaNacimiento,
-                                ),
-                                _dropGenero(),
-                                const SizedBox(height: 30),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaTrasera(context, "¿Aceptar la foto del documento de identidad en su parte trasera?", "aceptada");
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.check_circle, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 25),
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaTrasera(
-                                            context,
-                                            "¿Está seguro de rechazar la foto del documento en su parte trasera?",
-                                            "rechazada",
-                                          );
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.block, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 30),
-                              ],
-                            ),
-                        ],
-                      ),
-
-                    ],
-                  ),
-                ),
-              ],
-            ) : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            isDocumentodeidentidadVisible = !isDocumentodeidentidadVisible;
-                          });
-                        },
-                        child: _buildSectionTitle('Documento de identidad')),
-
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          isDocumentodeidentidadVisible = !isDocumentodeidentidadVisible;
-                        });
-                      },
-                      icon: Icon(
-                        isDocumentodeidentidadVisible ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                        size: 30,
-                      ),
-                    ),
-                  ],
-                ),
-                Visibility(
-                  visible: isDocumentodeidentidadVisible,
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Stack(
-                                  clipBehavior: Clip.none,  // Permitir que los elementos dentro del Stack se dibujen fuera de sus límites
-                                  children: [
-                                    _buildDocumentPhoto("Cédula parte delantera", driver.fotoCedulaDelantera),
-                                    Positioned(
-                                      top: -10,  // Ajusta la posición vertical para que el círculo no quede recortado
-                                      right: -10,  // Ajusta la posición horizontal para que el círculo no quede recortado
-                                      child: Container(
-                                        width: 20,
-                                        height: 20,
-                                        decoration: BoxDecoration(
-                                          color: getStatusColorFotos(driver.the25CedulaDelanteraFoto),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                _buildTextField(driver.the01Nombres, 'Nombres', "01_Nombres"),
-                                _buildTextField(driver.the02Apellidos, 'Apellidos', "02_Apellidos"),
-                                _dropTipoDocumento (),
-                                _buildTextField(driver.the03NumeroDocumento, 'Número de Documento', "03_Numero_Documento"),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  children: [
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaDelantera(context, "¿Aceptar la foto del documento de identidad en su parte delantera?", "aceptada");
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.check_circle, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 25),
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaDelantera(
-                                              context, "¿Está seguro de rechazar la foto del documento en su parte delantera?", "rechazada");
-
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.block, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 20), // Espacio entre columnas
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Stack(
-                                  clipBehavior: Clip.none,  // Permitir que los elementos dentro del Stack se dibujen fuera de sus límites
-                                  children: [
-                                    _buildDocumentPhoto("Cédula parte trasera", driver.fotoCedulaTrasera),
-                                    Positioned(
-                                      top: -10,  // Ajusta la posición vertical para que el círculo no quede recortado
-                                      right: -10,  // Ajusta la posición horizontal para que el círculo no quede recortado
-                                      child: Container(
-                                        width: 20,
-                                        height: 20,
-                                        decoration: BoxDecoration(
-                                          color: getStatusColorFotos(driver.the26CedulaTraseraFoto),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                _buildDateField(
-                                  label: 'Fecha de expedición',
-                                  key: '05_Fecha_Expedicion_Documento',
-                                  initialValue: driver.the05FechaExpedicionDocumento,
-                                ),
-                                _buildDateField(
-                                  label: 'Fecha de nacimiento',
-                                  key: '08_Fecha_Nacimiento',
-                                  initialValue: driver.the08FechaNacimiento,
-                                ),
-
-                                _dropGenero(),
-                                const SizedBox(height: 30),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaTrasera(context, "¿Aceptar la foto del documento de identidad en su parte trasera?", "aceptada");
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.check_circle, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 25),
-                                    SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _showConfirmationFotoCedulaTrasera(
-                                              context, "¿Está seguro de rechazar la foto del documento en su parte trasera?", "rechazada");
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          padding: EdgeInsets.zero, // Ajuste para eliminar cualquier padding interno
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.block, color: Colors.white, size: 20), // Ajusta el tamaño del icono según sea necesario
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 50),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Container(
-                            margin: EdgeInsets.symmetric(vertical: 20),
-                            height: 50, // Altura del botón
-                            child: ElevatedButton.icon(
-                              onPressed: () async {
-                                const url = 'https://antecedentes.policia.gov.co:7005/WebJudicial/';
-                                if (await canLaunch(url)) {
-                                  await launch(url);
-                                } else {
-                                  throw 'Could not launch $url';
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                padding: EdgeInsets.symmetric(horizontal: 20), backgroundColor: primary, // Color de fondo del botón
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                textStyle: const TextStyle(fontSize: 16),
-                              ),
-                              icon: const Icon(Icons.add_chart_sharp, color: Colors.white), // Icono de Correo
-                              label: const Text('Antecedentes', style: TextStyle( color: blanco)),
-                            ),
-                          ),
-                          Container(
-                            margin: const EdgeInsets.symmetric(vertical: 20),
-                            height: 50, // Altura del botón
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                _showConfirmationBloqueoAJ(context, "¿Está seguro de bloquear el conductor por AJ?", "bloqueo_AJ");
-
-                              },
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 20), backgroundColor: Colors.redAccent, // Color de fondo del botón
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                textStyle: const TextStyle(fontSize: 16),
-                              ),
-                              icon: const Icon(Icons.cancel, color: Colors.white), // Icono de Correo
-                              label: const Text('Bloqueo AJ', style: TextStyle( color: blanco)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      }
-    );
-  }
-
-
-  Widget _seccionLicencia(Driver driver) {
+  Widget _seccionDocumentosdeIdentidad(Driver driver) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final screenWidth = constraints.maxWidth;
-        final isMobile = screenWidth < 600;
+        final esHorizontal = constraints.maxWidth >= 900;
+        final esMobile = constraints.maxWidth < 600;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // ESTADO DE CADA FOTOGRAFÍA
+        Widget estadoDocumento(String? estado) {
+          final texto = estado?.trim() ?? '';
+          final color = getStatusColorFotos(texto);
+
+          return Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 7,
+            ),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  onTap: () => setState(() => isLicenciaisible = !isLicenciaisible),
-                  child: _buildSectionTitle('Licencia de conducción'),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                IconButton(
-                  onPressed: () => setState(() => isLicenciaisible = !isLicenciaisible),
-                  icon: Icon(
-                    isLicenciaisible ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                    size: 30,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    texto.isEmpty
+                        ? 'Sin estado'
+                        : texto[0].toUpperCase() +
+                        texto.substring(1),
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
             ),
+          );
+        }
 
-            Visibility(
-              visible: isLicenciaisible,
-              child: isMobile
-                  ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _dropCategoriaLicencia(),
-
-                  /// ✅ FECHA + BADGE
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildDateField(
-                          label: 'Vigencia Licencia (fecha BD)',
-                          key: 'licencia_vigencia',
-                          initialValue: driver.licenciaVigencia, // ✅
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      badgeVigencia(
-                        fechaBd: driver.licenciaVigencia, // ✅
-                        calcularVence: vencimientoDiaAntesDesdeBD,
-                        diasAlerta: 30,
-                      ),
-                    ],
+        // BOTONES DE VALIDACIÓN
+        Widget botonesValidacion({
+          required VoidCallback aceptar,
+          required VoidCallback rechazar,
+        }) {
+          return Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: aceptar,
+                  icon: const Icon(
+                    Icons.check_circle_outline,
+                    size: 18,
                   ),
-
-                  const SizedBox(height: 20),
-
-                  SizedBox(
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        const url = 'https://portalpublico.runt.gov.co/#/consulta-ciudadano-documento/consulta/consulta-ciudadano-documento';
-                        if (await canLaunch(url)) {
-                          await launch(url);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        backgroundColor: primary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      icon: const Icon(Icons.add_chart_sharp, color: Colors.white),
-                      label: const Text('Abrir página RUNT Conductores', style: TextStyle(color: blanco)),
+                  label: const Text('Aceptar'),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
                     ),
                   ),
-
-                  const SizedBox(height: 30),
-                ],
-              )
-                  : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  /// IZQUIERDA
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _dropCategoriaLicencia(),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildDateField(
-                                label: 'Vigencia Licencia (fecha BD)',
-                                key: 'licencia_vigencia',
-                                initialValue: driver.licenciaVigencia, // ✅
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            badgeVigencia(
-                              fechaBd: driver.licenciaVigencia, // ✅
-                              calcularVence: vencimientoDiaAntesDesdeBD,
-                              diasAlerta: 30,
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 20),
-                      ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: rechazar,
+                  icon: const Icon(
+                    Icons.block,
+                    size: 18,
+                  ),
+                  label: const Text('Rechazar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFDC2626),
+                    side: const BorderSide(
+                      color: Color(0xFFDC2626),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
                     ),
                   ),
+                ),
+              ),
+            ],
+          );
+        }
 
-                  const SizedBox(width: 60),
-
-                  /// DERECHA
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 10),
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          const url = 'https://portalpublico.runt.gov.co/#/consulta-ciudadano-documento/consulta/consulta-ciudadano-documento';
-                          if (await canLaunch(url)) {
-                            await launch(url);
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          backgroundColor: primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        // ESTILO COMÚN DE LAS TARJETAS
+        Widget tarjetaDocumento({
+          required String titulo,
+          required IconData icono,
+          required String? estado,
+          required Widget fotografia,
+          required List<Widget> campos,
+          required VoidCallback aceptar,
+          required VoidCallback rechazar,
+        }) {
+          return Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(esMobile ? 14 : 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFE5E7EB),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      icono,
+                      color: const Color(0xFF64748B),
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        titulo,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F2937),
                         ),
-                        icon: const Icon(Icons.add_chart_sharp, color: Colors.white),
-                        label: const Text('Abrir página RUNT Conductores', style: TextStyle(color: blanco)),
+                      ),
+                    ),
+                    Flexible(
+                      child: estadoDocumento(estado),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+                const Divider(
+                  color: Color(0xFFE5E7EB),
+                ),
+                const SizedBox(height: 16),
+
+                // FOTOGRAFÍA DEL DOCUMENTO
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8F9FB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFE5E7EB),
+                    ),
+                  ),
+                  child: Center(
+                    child: fotografia,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                const Text(
+                  'Información del documento',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                ...campos,
+
+                const SizedBox(height: 16),
+                const Divider(
+                  color: Color(0xFFE5E7EB),
+                ),
+                const SizedBox(height: 12),
+
+                botonesValidacion(
+                  aceptar: aceptar,
+                  rechazar: rechazar,
+                ),
+              ],
+            ),
+          );
+        }
+
+        // DOCUMENTO: PARTE DELANTERA
+        final tarjetaDelantera = tarjetaDocumento(
+          titulo: 'Parte delantera',
+          icono: Icons.badge_outlined,
+          estado: driver.the25CedulaDelanteraFoto,
+          fotografia: _buildDocumentPhoto(
+            'Cédula parte delantera',
+            driver.fotoCedulaDelantera,
+          ),
+          campos: [
+            _buildTextField(
+              driver.the01Nombres,
+              'Nombres',
+              '01_Nombres',
+            ),
+            _buildTextField(
+              driver.the02Apellidos,
+              'Apellidos',
+              '02_Apellidos',
+            ),
+            _dropTipoDocumento(),
+            _buildTextField(
+              driver.the03NumeroDocumento,
+              'Número de Documento',
+              '03_Numero_Documento',
+            ),
+          ],
+          aceptar: () {
+            _showConfirmationFotoCedulaDelantera(
+              context,
+              '¿Aceptar la foto del documento de identidad en su parte delantera?',
+              'aceptada',
+            );
+          },
+          rechazar: () {
+            _showConfirmationFotoCedulaDelantera(
+              context,
+              '¿Está seguro de rechazar la foto del documento en su parte delantera?',
+              'rechazada',
+            );
+          },
+        );
+
+        // DOCUMENTO: PARTE TRASERA
+        final tarjetaTrasera = tarjetaDocumento(
+          titulo: 'Parte trasera',
+          icono: Icons.credit_card_outlined,
+          estado: driver.the26CedulaTraseraFoto,
+          fotografia: _buildDocumentPhoto(
+            'Cédula parte trasera',
+            driver.fotoCedulaTrasera,
+          ),
+          campos: [
+            _buildDateField(
+              label: 'Fecha de expedición',
+              key: '05_Fecha_Expedicion_Documento',
+              initialValue: driver.the05FechaExpedicionDocumento,
+            ),
+            _buildDateField(
+              label: 'Fecha de nacimiento',
+              key: '08_Fecha_Nacimiento',
+              initialValue: driver.the08FechaNacimiento,
+            ),
+            _dropGenero(),
+          ],
+          aceptar: () {
+            _showConfirmationFotoCedulaTrasera(
+              context,
+              '¿Aceptar la foto del documento de identidad en su parte trasera?',
+              'aceptada',
+            );
+          },
+          rechazar: () {
+            _showConfirmationFotoCedulaTrasera(
+              context,
+              '¿Está seguro de rechazar la foto del documento en su parte trasera?',
+              'rechazada',
+            );
+          },
+        );
+
+        // CONSULTA DE ANTECEDENTES
+        final botonAntecedentes = ElevatedButton.icon(
+          onPressed: () async {
+            if (esMobile) {
+              Navigator.pushNamed(
+                context,
+                'antecedentes_page',
+              );
+              return;
+            }
+
+            const url =
+                'https://antecedentes.policia.gov.co:7005/WebJudicial/';
+
+            if (await canLaunch(url)) {
+              await launch(url);
+            } else {
+              throw 'Could not launch $url';
+            }
+          },
+          icon: const Icon(
+            Icons.open_in_new,
+            size: 18,
+          ),
+          label: const Text('Consultar antecedentes'),
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            backgroundColor: primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 15,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+            ),
+          ),
+        );
+
+        // BLOQUEO POR ANTECEDENTES JUDICIALES
+        final botonBloqueoAJ = OutlinedButton.icon(
+          onPressed: () {
+            _showConfirmationBloqueoAJ(
+              context,
+              '¿Está seguro de bloquear el conductor por AJ?',
+              'bloqueo_AJ',
+            );
+          },
+          icon: const Icon(
+            Icons.block,
+            size: 18,
+          ),
+          label: const Text('Bloqueo AJ'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFDC2626),
+            side: const BorderSide(
+              color: Color(0xFFDC2626),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 15,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+            ),
+          ),
+        );
+
+        // TARJETA DE ANTECEDENTES JUDICIALES
+        final tarjetaAntecedentes = Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFFE5E7EB),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.policy_outlined,
+                    color: Color(0xFF64748B),
+                    size: 22,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Antecedentes judiciales',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1F2937),
                       ),
                     ),
                   ),
                 ],
               ),
+
+              const SizedBox(height: 8),
+
+              const Text(
+                'Consulta y gestión de antecedentes del conductor.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.black54,
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              if (esMobile)
+                Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: botonAntecedentes,
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: botonBloqueoAJ,
+                    ),
+                  ],
+                )
+              else
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    botonAntecedentes,
+                    botonBloqueoAJ,
+                  ],
+                ),
+            ],
+          ),
+        );
+
+        // DISTRIBUCIÓN PRINCIPAL
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Documento de identidad',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1F2937),
+              ),
             ),
+
+            const SizedBox(height: 20),
+
+            if (esHorizontal)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: tarjetaDelantera,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: tarjetaTrasera,
+                  ),
+                ],
+              )
+            else
+              Column(
+                children: [
+                  tarjetaDelantera,
+                  const SizedBox(height: 16),
+                  tarjetaTrasera,
+                ],
+              ),
+
+            const SizedBox(height: 16),
+
+            tarjetaAntecedentes,
           ],
         );
       },
+    );
+  }
+
+
+  Widget _seccionLicencia(Driver driver) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final esHorizontal = constraints.maxWidth >= 1000;
+
+          // CATEGORÍA DE LA LICENCIA
+          final categoria = _dropCategoriaLicencia();
+
+          // FECHA DE VIGENCIA
+          final fechaVigencia = _buildDateField(
+            label: 'Vigencia Licencia (fecha BD)',
+            key: 'licencia_vigencia',
+            initialValue: driver.licenciaVigencia,
+          );
+
+          // ESTADO DE VIGENCIA
+          final estadoVigencia = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Estado de la licencia',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 8),
+              badgeVigencia(
+                fechaBd: driver.licenciaVigencia,
+                calcularVence: vencimientoDiaAntesDesdeBD,
+                diasAlerta: 30,
+              ),
+            ],
+          );
+
+          // CONSULTA RUNT
+          final botonRunt = ElevatedButton.icon(
+            onPressed: () async {
+              const url =
+                  'https://portalpublico.runt.gov.co/#/consulta-ciudadano-documento/consulta/consulta-ciudadano-documento';
+
+              if (await canLaunch(url)) {
+                await launch(url);
+              }
+            },
+            icon: const Icon(
+              Icons.open_in_new,
+              size: 18,
+            ),
+            label: const Text('Consultar RUNT'),
+            style: ElevatedButton.styleFrom(
+              elevation: 0,
+              backgroundColor: primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(9),
+              ),
+            ),
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.credit_card_outlined,
+                    color: Color(0xFF64748B),
+                    size: 22,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Licencia de conducción',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              const Divider(
+                color: Color(0xFFE5E7EB),
+              ),
+
+              const SizedBox(height: 16),
+
+              // DISTRIBUCIÓN PARA COMPUTADORES
+              if (esHorizontal)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: categoria,
+                    ),
+
+                    const SizedBox(width: 24),
+
+                    Expanded(
+                      flex: 3,
+                      child: fechaVigencia,
+                    ),
+
+                    const SizedBox(width: 24),
+
+                    Expanded(
+                      flex: 2,
+                      child: estadoVigencia,
+                    ),
+
+                    const SizedBox(width: 24),
+
+                    botonRunt,
+                  ],
+                )
+
+              // DISTRIBUCIÓN PARA CELULARES
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    categoria,
+
+                    const SizedBox(height: 16),
+
+                    fechaVigencia,
+
+                    const SizedBox(height: 16),
+
+                    estadoVigencia,
+
+                    const SizedBox(height: 20),
+
+                    SizedBox(
+                      width: double.infinity,
+                      child: botonRunt,
+                    ),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 

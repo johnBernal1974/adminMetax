@@ -86,492 +86,826 @@ class _VehiculoDetailAdminPageState extends State<VehiculoDetailAdminPage> {
 
   @override
   Widget build(BuildContext context) {
+    String placa =
+    (data["18_Placa"] ?? data["id"] ?? "").toString();
 
-    String placa = (data["18_Placa"] ?? data["id"] ?? "").toString();
     String? driverId = data["driverId"];
+
     if (driverId == null || driverId.isEmpty) {
-      return const Center(child: Text("driverId no disponible"));
+      return const Center(
+        child: Text("driverId no disponible"),
+      );
     }
 
     placaGlobal = placa;
     driverIdGlobal = driverId;
 
     return StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("Drivers")
-            .doc(driverId)
-            .collection("vehiculos")
-            .doc(placa)
-            .snapshots(),
-        builder: (context, snapshot) {
+      stream: FirebaseFirestore.instance
+          .collection("Drivers")
+          .doc(driverId)
+          .collection("vehiculos")
+          .doc(placa)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
+        }
 
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        final docData =
+        snapshot.data!.data() as Map<String, dynamic>;
 
-          final docData = snapshot.data!.data() as Map<String, dynamic>;
+        // CONSERVAR LOS CAMBIOS LOCALES
+        data = {
+          ...docData,
+          ..._camposEditados,
+        };
 
-          /// 🔥 ACTUALIZA DATA EN TIEMPO REAL
-          data = {
-            ...docData,
-            ..._camposEditados,
-          };
+        // CONSERVAR LOS ERRORES EXISTENTES
+        final rawErrores = docData["errores"];
 
-          /// 🔥 PROCESAR ERRORES EN TIEMPO REAL
-          final rawErrores = docData["errores"];
-
-          /// 🔥 SOLO cargar errores UNA VEZ (no pisar selección del usuario)
-          if (errores.isEmpty) {
-            if (rawErrores != null && rawErrores is Map) {
-              errores = rawErrores.map<String, List<String>>((key, value) {
+        if (errores.isEmpty) {
+          if (rawErrores != null && rawErrores is Map) {
+            errores = rawErrores.map<String, List<String>>(
+                  (key, value) {
                 return MapEntry(
                   key.toString(),
                   List<String>.from(value ?? []),
                 );
-              });
-            } else {
-              errores = {};
-            }
+              },
+            );
+          } else {
+            errores = {};
           }
+        }
 
-          final fotosAprobadas =
-              data["27_Tarjeta_Propiedad_Delantera_foto"] == "aprobada" &&
-                  data["28_Tarjeta_Propiedad_Trasera_foto"] == "aprobada";
+        final fotosAprobadas =
+            data["27_Tarjeta_Propiedad_Delantera_foto"] ==
+                "aprobada" &&
+                data["28_Tarjeta_Propiedad_Trasera_foto"] ==
+                    "aprobada";
 
-          return MainLayout(
-            pageTitle: "Detalle vehículo",
-            content: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: Padding(
-                    padding: const EdgeInsets.all(15),
+        return MainLayout(
+          pageTitle: "Detalle vehículo",
+          content: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.all(15),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final esMobile = constraints.maxWidth < 700;
+                final esEscritorio =
+                    constraints.maxWidth >= 1000;
+
+                // ==========================================
+                // ESTILO GENERAL DE LAS TARJETAS
+                // ==========================================
+
+                Widget tarjeta({
+                  required String titulo,
+                  required IconData icono,
+                  required Widget contenido,
+                }) {
+                  return Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(
+                      esMobile ? 14 : 20,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius:
+                      BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFFE5E7EB),
+                      ),
+                    ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment:
+                      CrossAxisAlignment.start,
                       children: [
-
-                        /// 🚗 PLACA
                         Row(
                           children: [
-                            Text(
-                              "Placa No. $placa",
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                            Icon(
+                              icono,
+                              color:
+                              const Color(0xFF64748B),
+                              size: 22,
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.edit),
-                              onPressed: () {
-                                mostrarDialogoCambiarPlaca(
-                                  driverId,
-                                  placa,
-                                );
-                              },
-                            )
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                titulo,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight:
+                                  FontWeight.w700,
+                                  color:
+                                  Color(0xFF1F2937),
+                                ),
+                              ),
+                            ),
                           ],
+                        ),
+                        const SizedBox(height: 12),
+                        const Divider(
+                          color: Color(0xFFE5E7EB),
+                        ),
+                        const SizedBox(height: 16),
+                        contenido,
+                      ],
+                    ),
+                  );
+                }
+
+                // ==========================================
+                // DISTRIBUCIÓN RESPONSIVA
+                // ==========================================
+
+                Widget distribuir(
+                    List<Widget> elementos, {
+                      int columnas = 2,
+                    }) {
+                  return LayoutBuilder(
+                    builder: (context, limites) {
+                      final cantidad =
+                      limites.maxWidth < 600
+                          ? 1
+                          : columnas;
+
+                      const espacio = 16.0;
+
+                      final ancho =
+                      ((limites.maxWidth -
+                          (cantidad - 1) *
+                              espacio) /
+                          cantidad)
+                          .floorToDouble();
+
+                      return Wrap(
+                        spacing: espacio,
+                        runSpacing: espacio,
+                        children: elementos.map((elemento) {
+                          return SizedBox(
+                            width: ancho,
+                            child: elemento,
+                          );
+                        }).toList(),
+                      );
+                    },
+                  );
+                }
+
+                // ==========================================
+                // CABECERA DEL VEHÍCULO
+                // ==========================================
+
+                final estadoVehiculo =
+                _estadoWidget(data["estado_documentos"]);
+
+                final cabecera = Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(
+                    esMobile ? 16 : 24,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8F9FB),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFE5E7EB),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: esMobile ? 56 : 76,
+                            height: esMobile ? 56 : 76,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE9EDF2),
+                              borderRadius:
+                              BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              Icons.directions_car_outlined,
+                              size: esMobile ? 30 : 40,
+                              color:
+                              const Color(0xFF475569),
+                            ),
+                          ),
+
+                          const SizedBox(width: 16),
+
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        placa,
+                                        style: TextStyle(
+                                          fontSize:
+                                          esMobile
+                                              ? 23
+                                              : 30,
+                                          fontWeight:
+                                          FontWeight.w800,
+                                          letterSpacing: 1,
+                                          color: const Color(
+                                            0xFF1F2937,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: "Cambiar placa",
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 20,
+                                        color: Color(
+                                          0xFF64748B,
+                                        ),
+                                      ),
+                                      onPressed: () {
+                                        mostrarDialogoCambiarPlaca(
+                                          driverId,
+                                          placa,
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+
+                                Text(
+                                  [
+                                    data["15_Marca"],
+                                    data["17_Modelo"],
+                                    data["19_Tipo_Servicio"],
+                                  ]
+                                      .where(
+                                        (e) =>
+                                    e != null &&
+                                        e.toString()
+                                            .trim()
+                                            .isNotEmpty,
+                                  )
+                                      .join(" · "),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          if (!esMobile) estadoVehiculo,
+                        ],
+                      ),
+
+                      if (esMobile) ...[
+                        const SizedBox(height: 16),
+                        estadoVehiculo,
+                      ],
+                    ],
+                  ),
+                );
+
+                // ==========================================
+                // INFORMACIÓN DEL VEHÍCULO
+                // ==========================================
+
+                final datosVehiculo = tarjeta(
+                  titulo: "Información del vehículo",
+                  icono: Icons.directions_car_outlined,
+                  contenido: distribuir(
+                    [
+                      _dropdown(
+                        "Marca",
+                        "15_Marca",
+                        [
+                          "Hyundai Atos",
+                          "Hyundai i10 GL",
+                          "Hyundai Grand I10",
+                          "Kia Picanto Ekotaxi",
+                          "Kia Picanto Ekotaxi LX",
+                          "Kia Morning",
+                          "Kia Sephia",
+                          "Kia Super VIP",
+                          "Suzuki New Alto K10",
+                          "FAW R7 SUV",
+                          "FAW taxi V5",
+                          "Hyundai Accent",
+                          "Renault Logan",
+                          "Renault Clio Express",
+                          "Chevrolet Chevy Taxi",
+                          "Chevrolet Spark LS",
+                          "TAXI 7:24",
+                          "Otro",
+                        ],
+                      ),
+
+                      _input(
+                        "Modelo",
+                        "17_Modelo",
+                      ),
+
+                      _dropdown(
+                        "Color",
+                        "16_Color",
+                        ["Amarillo", "Blanco"],
+                      ),
+
+                      _dropdown(
+                        "Tipo vehículo",
+                        "14_Tipo_Vehiculo",
+                        [
+                          "Tipo automovil",
+                          "Tipo camioneta",
+                        ],
+                      ),
+
+                      _dropdown(
+                        "Tipo servicio",
+                        "19_Tipo_Servicio",
+                        [
+                          "Público",
+                          "Operación Nacional",
+                        ],
+                      ),
+
+                      _input(
+                        "Licencia de tránsito",
+                        "24_Numero_Tarjeta_Propiedad",
+                      ),
+                    ],
+                    columnas: esEscritorio ? 3 : 2,
+                  ),
+                );
+
+                // ==========================================
+                // TARJETA DE PROPIEDAD
+                // ==========================================
+
+                Widget tarjetaPropiedad({
+                  required String titulo,
+                  required String campoFoto,
+                  required String campoEstado,
+                }) {
+                  return tarjeta(
+                    titulo: titulo,
+                    icono: Icons.credit_card_outlined,
+                    contenido: Column(
+                      crossAxisAlignment:
+                      CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color:
+                            const Color(0xFFF8F9FB),
+                            borderRadius:
+                            BorderRadius.circular(12),
+                            border: Border.all(
+                              color:
+                              const Color(0xFFE5E7EB),
+                            ),
+                          ),
+                          child: _foto(
+                            "Fotografía",
+                            data[campoFoto],
+                            data[campoEstado],
+                            campoFoto,
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        const Row(
+                          mainAxisAlignment:
+                          MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.zoom_in,
+                              size: 16,
+                              color: Colors.black54,
+                            ),
+                            SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                "Pulsa la fotografía para ampliarla",
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        const Divider(
+                          color: Color(0xFFE5E7EB),
                         ),
 
                         const SizedBox(height: 10),
 
-                        /// 📊 ESTADO
-                        Row(
-                          children: [
-                            const Text(
-                              "Estado: ",
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                        _inputError(campoFoto),
+
+                        const SizedBox(height: 10),
+
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              rechazarDocumento(
+                                driverId,
+                                placa,
+                                campoFoto,
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.block,
+                              size: 18,
                             ),
-                            const SizedBox(width: 8),
-                            _estadoWidget(data["estado_documentos"]),
-                          ],
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        /// =========================
-                        /// 🚗 DATOS VEHÍCULO
-                        /// =========================
-                        _seccion("Datos del vehículo"),
-
-                        // 👇 TODO TU CONTENIDO SE QUEDA IGUAL
-
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-
-                      if (isMobile) {
-                        /// 📱 MÓVIL → en columna
-                        return Column(
-                          children: [
-                            _dropdown(
-                              "Marca",
-                              "15_Marca",
-                              [
-                                "Hyundai Atos",
-                                "Hyundai i10 GL",
-                                "Hyundai Grand I10",
-                                "Kia Picanto Ekotaxi",
-                                "Kia Picanto Ekotaxi LX",
-                                "Kia Morning",
-                                "Kia Sephia",
-                                "Kia Super VIP",
-                                "Suzuki New Alto K10",
-                                "FAW R7 SUV",
-                                "FAW taxi V5",
-                                "Hyundai Accent",
-                                "Renault Logan",
-                                "Renault Clio Express",
-                                "Chevrolet Chevy Taxi",
-                                "Chevrolet Spark LS",
-                                "TAXI 7:24",
-                                "Otro",
-                              ],
+                            label: const Text(
+                              "Rechazar fotografía",
                             ),
-                            const SizedBox(height: 10),
-                            _input("Modelo", "17_Modelo"),
-                          ],
-                        );
-                      } else {
-                        /// 💻 WEB / TABLET → en fila
-                        return Row(
-                          children: [
-                            Expanded(
-                              flex: 2, // 🔥 Marca más grande
-                              child: _dropdown(
-                                "Marca",
-                                "15_Marca",
-                                [
-                                  "Hyundai Atos",
-                                  "Hyundai i10 GL",
-                                  "Hyundai Grand I10",
-                                  "Kia Picanto Ekotaxi",
-                                  "Kia Picanto Ekotaxi LX",
-                                  "Kia Morning",
-                                  "Kia Sephia",
-                                  "Kia Super VIP",
-                                  "Suzuki New Alto K10",
-                                  "FAW R7 SUV",
-                                  "FAW taxi V5",
-                                  "Hyundai Accent",
-                                  "Renault Logan",
-                                  "Renault Clio Express",
-                                  "Chevrolet Chevy Taxi",
-                                  "Otro",
-                                ],
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor:
+                              const Color(0xFFDC2626),
+                              side: const BorderSide(
+                                color: Color(0xFFDC2626),
+                              ),
+                              padding:
+                              const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                BorderRadius.circular(9),
                               ),
                             ),
-
-                            const SizedBox(width: 12),
-
-                            Expanded(
-                              flex: 1, // 🔥 Modelo más pequeño
-                              child: _input("Modelo", "17_Modelo"),
-                            ),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-
-                      if (isMobile) {
-                        /// 📱 MÓVIL → en columna
-                        return Column(
-                          children: [
-                            _dropdown(
-                              "Color",
-                              "16_Color",
-                              ["Amarillo", "Blanco"],
-                            ),
-                            const SizedBox(height: 10),
-                            _dropdown(
-                              "Tipo vehículo",
-                              "14_Tipo_Vehiculo",
-                              ["Tipo automovil", "Tipo camioneta"],
-                            ),
-                          ],
-                        );
-                      } else {
-                        /// 💻 WEB / TABLET → en fila
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: _dropdown(
-                                "Color",
-                                "16_Color",
-                                ["Amarillo", "Blanco"],
-                              ),
-                            ),
-
-                            const SizedBox(width: 12),
-
-                            Expanded(
-                              child: _dropdown(
-                                "Tipo vehículo",
-                                "14_Tipo_Vehiculo",
-                                ["Tipo automovil", "Tipo camioneta"],
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-
-                      if (isMobile) {
-                        /// 📱 MÓVIL → en columna
-                        return Column(
-                          children: [
-                            _dropdown(
-                              "Tipo servicio",
-                              "19_Tipo_Servicio",
-                              ["Público", "Operación Nacional"],
-                            ),
-                            const SizedBox(height: 10),
-                            _input(
-                              "Licencia de tránsito",
-                              "24_Numero_Tarjeta_Propiedad",
-                            ),
-                          ],
-                        );
-                      } else {
-                        /// 💻 WEB / TABLET → en fila
-                        return Row(
-                          children: [
-                            Expanded(
-                              flex: 1,
-                              child: _dropdown(
-                                "Tipo servicio",
-                                "19_Tipo_Servicio",
-                                ["Público", "Operación Nacional"],
-                              ),
-                            ),
-
-                            const SizedBox(width: 12),
-
-                            Expanded(
-                              flex: 2, // 🔥 más espacio al input
-                              child: _input(
-                                "Licencia de tránsito",
-                                "24_Numero_Tarjeta_Propiedad",
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-
-                  const SizedBox(height: 20),
-                 /// =========================
-                  /// 📸 FOTOS
-                  /// =========================
-                  _seccion("Fotos"),
-
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 700;
-
-                      if (isMobile) {
-                        /// 📱 MÓVIL → en columna
-                        return Column(
-                          children: [
-                            _foto(
-                              "Tarjeta propiedad delantera",
-                              data["foto_tarjeta_propiedad_delantera"],
-                              data["27_Tarjeta_Propiedad_Delantera_foto"],
-                              "foto_tarjeta_propiedad_delantera",
-                            ),
-                            const SizedBox(height: 15),
-                            _foto(
-                              "Tarjeta propiedad trasera",
-                              data["foto_tarjeta_propiedad_trasera"],
-                              data["28_Tarjeta_Propiedad_Trasera_foto"],
-                              "foto_tarjeta_propiedad_trasera",
-                            ),
-                          ],
-                        );
-                      } else {
-                        /// 💻 WEB → en fila
-                        return Row(
-                          children: [
-                            Expanded(
-                              child:_foto(
-                                "Tarjeta propiedad delantera",
-                                data["foto_tarjeta_propiedad_delantera"],
-                                data["27_Tarjeta_Propiedad_Delantera_foto"],
-                                "foto_tarjeta_propiedad_delantera",
-                              ),
-                            ),
-
-                            const SizedBox(width: 15),
-
-                            Expanded(
-                              child: _foto(
-                                "Tarjeta propiedad trasera",
-                                data["foto_tarjeta_propiedad_trasera"],
-                                data["28_Tarjeta_Propiedad_Trasera_foto"],
-                                "foto_tarjeta_propiedad_trasera",
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 20),
-
-                  /// =========================
-                  /// ❌ ERRORES
-                  /// =========================
-                  if (errores.isNotEmpty) ...[
-                    _seccion("Errores"),
-                    ...errores.entries.map((e) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: e.value.map((err) {
-                          return Text("• $err", style: const TextStyle(color: Colors.red));
-                        }).toList(),
-                      );
-                    }),
-                    const SizedBox(height: 10),
-                  ],
-                  const SizedBox(height: 10),
-
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-
-                      if (isMobile) {
-                        return Column(
-                          children: [
-                            _inputError("foto_tarjeta_propiedad_delantera"),
-                            _inputError("foto_tarjeta_propiedad_trasera"),
-                          ],
-                        );
-                      } else {
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: _inputError("foto_tarjeta_propiedad_delantera"),
-                            ),
-                            const SizedBox(width: 15),
-                            Expanded(
-                              child: _inputError("foto_tarjeta_propiedad_trasera"),
-                            ),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                        Row(
-                          children: [
-
-                            /// 🔴 DELANTERA
-                            Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                onPressed: () => rechazarDocumento(
-                                  driverId,
-                                  placa,
-                                  "foto_tarjeta_propiedad_delantera",
-                                ),
-                                child: const Text("Rechazar delantera", style: TextStyle(color: Colors.white)),
-                              ),
-                            ),
-
-                            const SizedBox(width: 10),
-
-                            /// 🔴 TRASERA
-                            Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                onPressed: () => rechazarDocumento(
-                                  driverId,
-                                  placa,
-                                  "foto_tarjeta_propiedad_trasera",
-                                ),
-                                child: const Text("Rechazar trasera", style: TextStyle(color: Colors.white)),
-                              ),
-                            ),
-                          ],
-                        ),
-                  const SizedBox(height: 10),
-                  const Divider(height: 1, color: Colors.grey),
-                  const SizedBox(height: 20),
-
-                  Container(
-                    padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(15),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 10,
+                          ),
                         ),
                       ],
                     ),
-                    child: _seccionSOAT(),
-                  ),
-                  const SizedBox(height: 25),
-                  /// =========================
-                  /// 🔥 BOTONES
-                  /// =========================
+                  );
+                }
 
+                final tarjetaDelantera = tarjetaPropiedad(
+                  titulo: "Parte delantera",
+                  campoFoto:
+                  "foto_tarjeta_propiedad_delantera",
+                  campoEstado:
+                  "27_Tarjeta_Propiedad_Delantera_foto",
+                );
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
+                final tarjetaTrasera = tarjetaPropiedad(
+                  titulo: "Parte trasera",
+                  campoFoto:
+                  "foto_tarjeta_propiedad_trasera",
+                  campoEstado:
+                  "28_Tarjeta_Propiedad_Trasera_foto",
+                );
+
+                // ==========================================
+                // SOAT
+                // ==========================================
+
+                final tarjetaSoat = tarjeta(
+                  titulo: "SOAT",
+                  icono: Icons.verified_user_outlined,
+                  contenido: Column(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
                     children: [
-                      /// 💾 GUARDAR
-                      ElevatedButton.icon(
-                        onPressed: () => guardarCambios(driverId, placa),
-                        icon: const Icon(Icons.save, color: Colors.white),
-                        label: const Text(
-                          "Guardar Cambios",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        ),
+                      _input(
+                        "Número SOAT",
+                        "20_Numero_Soat",
                       ),
 
-                      const SizedBox(width: 10),
+                      const SizedBox(height: 8),
 
-
-
-                      /// ✅ APROBAR
-                      ElevatedButton.icon(
-                        onPressed: (_hayErroresSeleccionados() || !fotosAprobadas)
-                            ? null
-                            : () => aprobar(driverId, placa),
-                        icon: const Icon(Icons.check_circle, color: Colors.white),
-                        label: const Text(
-                          "Aprobar vehículo",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        ),
+                      _dateWithBadge(
+                        label: "Vigencia SOAT",
+                        key: "21_Vigencia_Soat",
+                        value: data["21_Vigencia_Soat"],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 30),
-                ],
-              ),
+                );
+
+                // ==========================================
+                // TECNOMECÁNICA
+                // ==========================================
+
+                final tarjetaTecno = tarjeta(
+                  titulo: "Tecnomecánica",
+                  icono: Icons.build_outlined,
+                  contenido: Column(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      _input(
+                        "Número Tecnomecánica",
+                        "22_Numero_Tecno",
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      _dateWithBadge(
+                        label: "Vigencia Tecnomecánica",
+                        key: "23_Vigencia_Tecno",
+                        value: data["23_Vigencia_Tecno"],
+                      ),
+                    ],
+                  ),
+                );
+
+                // ==========================================
+                // GUARDAR CAMBIOS
+                // ==========================================
+
+                final botonGuardar = ElevatedButton.icon(
+                  onPressed: () {
+                    guardarCambios(driverId, placa);
+                  },
+                  icon: const Icon(
+                    Icons.save_outlined,
+                    size: 19,
+                  ),
+                  label: const Text("Guardar cambios"),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                      BorderRadius.circular(9),
+                    ),
+                  ),
+                );
+
+                // ==========================================
+                // APROBAR VEHÍCULO
+                // ==========================================
+
+                final botonAprobar = ElevatedButton.icon(
+                  onPressed:
+                  (_hayErroresSeleccionados() ||
+                      !fotosAprobadas)
+                      ? null
+                      : () => aprobar(driverId, placa),
+                  icon: const Icon(
+                    Icons.check_circle_outline,
+                    size: 19,
+                  ),
+                  label: const Text("Aprobar vehículo"),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor:
+                    const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                      BorderRadius.circular(9),
+                    ),
+                  ),
+                );
+
+                // ==========================================
+                // DISTRIBUCIÓN FINAL DE LA PANTALLA
+                // ==========================================
+
+                return Column(
+                  crossAxisAlignment:
+                  CrossAxisAlignment.start,
+                  children: [
+                    cabecera,
+
+                    const SizedBox(height: 20),
+
+                    datosVehiculo,
+
+                    const SizedBox(height: 24),
+
+                    const Text(
+                      "Tarjeta de propiedad",
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    if (esMobile)
+                      Column(
+                        children: [
+                          tarjetaDelantera,
+                          const SizedBox(height: 16),
+                          tarjetaTrasera,
+                        ],
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: tarjetaDelantera,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: tarjetaTrasera,
+                          ),
+                        ],
+                      ),
+
+                    // ERRORES EXISTENTES
+                    if (_hayErroresSeleccionados()) ...[
+                      const SizedBox(height: 16),
+
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius:
+                          BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                            const Color(0xFFFECACA),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              "Observaciones de los documentos",
+                              style: TextStyle(
+                                fontWeight:
+                                FontWeight.w700,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            ...errores.entries
+                                .where(
+                                  (e) => e.value.isNotEmpty,
+                            )
+                                .map(
+                                  (e) => Padding(
+                                padding:
+                                const EdgeInsets.only(
+                                  bottom: 8,
+                                ),
+                                child: Text(
+                                  "${nombresCampos[e.key] ?? e.key}: "
+                                      "${e.value.join(', ')}",
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color:
+                                    Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 24),
+
+                    // ENCABEZADO DE DOCUMENTACIÓN
+                    if (esMobile) ...[
+                      const Text(
+                        "Documentación y vigencias",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F2937),
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      SizedBox(
+                        width: double.infinity,
+                        child: _botonRunt(),
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              "Documentación y vigencias",
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1F2937),
+                              ),
+                            ),
+                          ),
+                          _botonRunt(),
+                        ],
+                      ),
+
+                    const SizedBox(height: 16),
+
+                    if (esEscritorio)
+                      Row(
+                        crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: tarjetaSoat,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: tarjetaTecno,
+                          ),
+                        ],
+                      )
+                    else
+                      Column(
+                        children: [
+                          tarjetaSoat,
+                          const SizedBox(height: 16),
+                          tarjetaTecno,
+                        ],
+                      ),
+
+                    const SizedBox(height: 24),
+
+                    // ACCIONES ADMINISTRATIVAS
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius:
+                        BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFE5E7EB),
+                        ),
+                      ),
+                      child: esMobile
+                          ? Column(
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: botonGuardar,
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: botonAprobar,
+                          ),
+                        ],
+                      )
+                          : Row(
+                        mainAxisAlignment:
+                        MainAxisAlignment.end,
+                        children: [
+                          botonGuardar,
+                          const SizedBox(width: 12),
+                          botonAprobar,
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 40),
+                  ],
+                );
+              },
             ),
-           ),
           ),
-         ),
         );
-       },
+      },
     );
   }
 
@@ -955,60 +1289,117 @@ class _VehiculoDetailAdminPageState extends State<VehiculoDetailAdminPage> {
   }
 
   /// 📸 FOTO
-  Widget _foto(String titulo, String? url, String? estado, String campoFoto) {
-
+  Widget _foto(
+      String titulo,
+      String? url,
+      String? estado,
+      String campoFoto,
+      ) {
+    final tieneImagen = url != null && url.trim().isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-
-        /// 🔥 TITULO + BADGE
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(titulo),
-
-            if (estado != null) _badgeEstadoFoto(estado),
+            Expanded(
+              child: Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ),
+            if (estado != null)
+              _badgeEstadoFoto(estado),
           ],
         ),
 
-        const SizedBox(height: 5),
+        const SizedBox(height: 12),
 
-        url != null && url.isNotEmpty
-            ? GestureDetector(
-          onTap: () => _verImagenGrande(url),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              height: 220,
-              width: 350,
-              child: Image.network(
-                url,
-                fit: BoxFit.cover,
+        Center(
+          child: tieneImagen
+              ? GestureDetector(
+            onTap: () => _verImagenGrande(url!),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  height: 160,
+                  width: 280,
+                  child: Image.network(
+                    url!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          size: 40,
+                          color: Colors.grey,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          )
+              : const SizedBox(
+            height: 160,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.image_not_supported_outlined,
+                  size: 36,
+                  color: Colors.grey,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  "Sin imagen",
+                  style: TextStyle(
+                    color: Colors.grey,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        if (estado != "aprobada") ...[
+          const SizedBox(height: 14),
+
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => aprobarFoto(
+                driverIdGlobal,
+                placaGlobal,
+                campoFoto,
+              ),
+              icon: const Icon(
+                Icons.check_circle_outline,
+                size: 18,
+              ),
+              label: const Text("Aprobar fotografía"),
+              style: ElevatedButton.styleFrom(
+                elevation: 0,
+                backgroundColor: const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
               ),
             ),
           ),
-        )
-            : const Text("Sin imagen"),
-
-        if (estado != "aprobada") ...[
-          const SizedBox(height: 8),
-
-          ElevatedButton.icon(
-            onPressed: () => aprobarFoto(driverIdGlobal, placaGlobal, campoFoto),
-            icon: const Icon(Icons.check, color: Colors.white),
-            label: const Text(
-              "Aprobar",
-              style: TextStyle(color: Colors.white),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            ),
-          ),
         ],
-
-        const SizedBox(height: 10),
       ],
     );
   }
