@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../widget/formulario_sancion_manual.dart';
+import '../../widget/historial_disciplinario.dart';
 
 
 class DriverDetailPage extends StatefulWidget {
@@ -788,6 +789,40 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
               );
             },
           ),
+
+        const SizedBox(height: 16),
+
+        OutlinedButton.icon(
+          icon: const Icon(Icons.history_rounded),
+          label: const Text(
+            'Ver historial disciplinario',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.blue.shade700,
+            side: BorderSide(
+              color: Colors.blue.shade700,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 16,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: () async {
+            await HistorialDisciplinario.mostrar(
+              context,
+              conductorId: widget.driver.id,
+              nombreConductor:
+              '${widget.driver.the01Nombres} '
+                  '${widget.driver.the02Apellidos}',
+            );
+          },
+        ),
 
         const SizedBox(height: 24),
       ],
