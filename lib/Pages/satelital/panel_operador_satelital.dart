@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -12,6 +13,7 @@ import 'package:provider/provider.dart';
 import '../../providers/operador_provider.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../widget/formulario_sancion_manual.dart';
+
 
 class PanelOperadoraPage extends StatefulWidget {
   const PanelOperadoraPage({super.key});
@@ -1566,6 +1568,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
       puedeSancionar: puedeSancionar,
       onRelanzarServicio: _relanzarServicioExistente,
       onCancelarServicio: _cancelarServicioManual,
+      onFinalizarServicio: _finalizarServicioRadio,
       onOcultarServicio: _ocultarServicioManual,
     );
 
@@ -2063,6 +2066,54 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
     }
   }
 
+  Future<void> _finalizarServicioRadio(
+      String travelId,
+      ) async {
+    try {
+      final resultado = await FirebaseFunctions.instanceFor(
+        region: 'us-central1',
+      ).httpsCallable('finalizarServicioRadioAdmin').call({
+        'travelId': travelId,
+      });
+
+      final data = resultado.data;
+
+      if (data is! Map || data['finalizado'] != true) {
+        throw Exception('No se confirmó la finalización.');
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Servicio finalizado correctamente'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.message ?? 'No fue posible finalizar el servicio.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo confirmar la finalización del servicio.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
 
   Future<void> _cancelarServicioManual(
       String travelId, String manualDocId) async {
@@ -2201,6 +2252,9 @@ class _ServiciosEnVivoPanel extends StatefulWidget {
       String travelId,
       String manualDocId,
       ) onCancelarServicio;
+  final Future<void> Function(
+      String travelId,
+      ) onFinalizarServicio;
 
   final Future<void> Function(
       String manualDocId,
@@ -2212,6 +2266,7 @@ class _ServiciosEnVivoPanel extends StatefulWidget {
     required this.puedeSancionar,
     required this.onRelanzarServicio,
     required this.onCancelarServicio,
+    required this.onFinalizarServicio,
     required this.onOcultarServicio,
   });
 
@@ -2485,6 +2540,8 @@ class _ServiciosEnVivoPanelState
                       widget.onRelanzarServicio,
                       onCancelarServicio:
                       widget.onCancelarServicio,
+                      onFinalizarServicio:
+                      widget.onFinalizarServicio,
                       onOcultarServicio:
                       widget.onOcultarServicio,
                     );
@@ -2529,6 +2586,9 @@ class _ServicioEnVivoCard extends StatefulWidget {
       String travelId,
       String manualDocId,
       ) onCancelarServicio;
+  final Future<void> Function(
+      String travelId,
+      ) onFinalizarServicio;
 
 // 👁️ OCULTAR SERVICIO
   final Future<void> Function(
@@ -2553,6 +2613,7 @@ class _ServicioEnVivoCard extends StatefulWidget {
     required this.onCambioEstado,
     required this.onRelanzarServicio,
     required this.onCancelarServicio,
+    required this.onFinalizarServicio,
     required this.onOcultarServicio,
   });
 
@@ -3307,6 +3368,9 @@ class _ServicioEnVivoCardState
     final bool puedeCancelar =
         statusReal != 'started' && !cancelado;
 
+    final bool puedeFinalizar =
+        statusReal == 'started' && widget.travelId.isNotEmpty;
+
     final String placaFormateada =
     placaVehiculo.length >= 6
         ? '${placaVehiculo.substring(0, 3)}-${placaVehiculo.substring(3)}'
@@ -3704,6 +3768,53 @@ class _ServicioEnVivoCardState
                               },
                             ),
                           ),
+                        // FINALIZAR SERVICIO
+                        if (puedeFinalizar)
+                          Tooltip(
+                            message: 'Finalizar servicio',
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.green.shade700,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.check_circle_outline,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                'Finalizar',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              onPressed: () {
+                                confirmarAccion(
+                                  titulo: 'Finalizar servicio',
+                                  mensaje:
+                                  '¿Confirma que el servicio de "${widget.cliente}" '
+                                      'ha terminado?\n\n'
+                                      'Se registrará el historial del viaje.',
+                                  textoConfirmacion: 'Sí, finalizar',
+                                  color: Colors.green.shade700,
+                                  accion: () {
+                                    widget.onFinalizarServicio(
+                                      widget.travelId,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
 
                         // CANCELAR
                         if (puedeCancelar)
@@ -3837,6 +3948,8 @@ class _ServicioEnVivoCardState
       ),
     );
   }
+
+
 
   Widget _metodoPagoRadio() {
     final String metodo = widget.metodoPago.trim();
