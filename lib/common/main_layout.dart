@@ -13,11 +13,13 @@ class MainLayout extends StatefulWidget {
 
   final Widget content;
   final String pageTitle;
+  final bool menuHamburguesa;
 
   const MainLayout({
     Key? key,
     required this.content,
     required this.pageTitle,
+    this.menuHamburguesa = false,
   }) : super(key: key);
 
   @override
@@ -44,8 +46,8 @@ class _MainLayoutState
 
       backgroundColor: blancoCards,
 
-      drawer:
-      MediaQuery.of(context).size.width < 1200
+      drawer: (widget.menuHamburguesa ||
+          MediaQuery.of(context).size.width < 1200)
           ? const SideBar()
           : null,
 
@@ -324,11 +326,8 @@ class _MainLayoutState
 
         children: [
 
-          if (MediaQuery.of(context)
-              .size
-              .width >
-              1200)
-
+          if (!widget.menuHamburguesa &&
+              MediaQuery.of(context).size.width > 1200)
             const SizedBox(
               width: 300,
               child: SideBar(),
