@@ -11,6 +11,7 @@ import '../DriverDetailPage/driver_detail_page.dart';
 import 'package:provider/provider.dart';
 import '../../providers/operador_provider.dart';
 import 'package:just_audio/just_audio.dart';
+import '../../widget/formulario_sancion_manual.dart';
 
 class PanelOperadoraPage extends StatefulWidget {
   const PanelOperadoraPage({super.key});
@@ -338,8 +339,17 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
 
   @override
   Widget build(BuildContext context) {
-    final esMaster =
-        (context.watch<OperadorProvider>().rolActual ?? '').trim() == 'Master';
+    final rolActual =
+    (context.watch<OperadorProvider>().rolActual ?? '').trim();
+
+    final esMaster = rolActual == 'Master';
+
+    final bool puedeSancionar = const {
+      'master',
+      'operadorfull',
+      'operador1',
+      'operador2',
+    }.contains(rolActual.toLowerCase());
 
     final anchoPantalla = MediaQuery.sizeOf(context).width;
     final esMovil = anchoPantalla < 700;
@@ -1553,6 +1563,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
     );
 
     final servicios = _ServiciosEnVivoPanel(
+      puedeSancionar: puedeSancionar,
       onRelanzarServicio: _relanzarServicioExistente,
       onCancelarServicio: _cancelarServicioManual,
       onOcultarServicio: _ocultarServicioManual,
@@ -2195,7 +2206,10 @@ class _ServiciosEnVivoPanel extends StatefulWidget {
       String manualDocId,
       ) onOcultarServicio;
 
+  final bool puedeSancionar;
+
   const _ServiciosEnVivoPanel({
+    required this.puedeSancionar,
     required this.onRelanzarServicio,
     required this.onCancelarServicio,
     required this.onOcultarServicio,
@@ -2454,6 +2468,7 @@ class _ServiciosEnVivoPanelState
 
                     return _ServicioEnVivoCard(
                       key: ValueKey(docs[index].id),
+                      puedeSancionar: widget.puedeSancionar,
                       manualDocId: docs[index].id,
                       travelId: travelId,
                       cliente: cliente,
@@ -2520,8 +2535,11 @@ class _ServicioEnVivoCard extends StatefulWidget {
       String manualDocId,
       ) onOcultarServicio;
 
+  final bool puedeSancionar;
+
   const _ServicioEnVivoCard({
     super.key,
+    required this.puedeSancionar,
     required this.manualDocId,
     required this.travelId,
     required this.cliente,
@@ -2679,131 +2697,404 @@ class _ServicioEnVivoCardState
       final imageUrl =
       (data['image'] ?? '').toString().trim();
 
-      final placaFormateada = placaVehiculo.length >= 6
-          ? '${placaVehiculo.substring(0, 3)}-${placaVehiculo.substring(3)}'
-          : placaVehiculo;
+      final nombreCompleto = '$nombres $apellidos'.trim();
+
+      final nombreVisible = nombreCompleto.isEmpty
+          ? 'Nombre no registrado'
+          : nombreCompleto;
+
+      final placaLimpia = placaVehiculo
+          .replaceAll('-', '')
+          .trim()
+          .toUpperCase();
+
+      final placaFormateada = placaLimpia.length == 6
+          ? '${placaLimpia.substring(0, 3)}-${placaLimpia.substring(3)}'
+          : placaLimpia;
 
       if (!mounted) return;
 
       await showDialog<void>(
         context: context,
         builder: (dialogContext) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text(
-              'Datos del conductor',
-              textAlign: TextAlign.center,
-            ),
-            content: SizedBox(
-              width: 330,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Tooltip(
-                    message: 'Ver perfil completo',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: () {
-                        Navigator.of(dialogContext).pop();
+          final colores = Theme.of(dialogContext).colorScheme;
 
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DriverDetailPage(
-                              driver: driver,
+          void abrirPerfil() {
+            if (!mounted) return;
+
+            Navigator.of(dialogContext).pop();
+
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DriverDetailPage(
+                  driver: driver,
+                ),
+              ),
+            );
+          }
+
+          return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 24,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(
+              22, 18, 12, 0,
+            ),
+            contentPadding: const EdgeInsets.fromLTRB(
+              22, 16, 22, 20,
+            ),
+
+            // ENCABEZADO
+            title: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Datos del conductor',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Información del servicio de Radio',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.normal,
+                          color: colores.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Cerrar',
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                  },
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+
+            content: SizedBox(
+              width: 390,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+
+                    const Divider(),
+
+                    const SizedBox(height: 16),
+
+                    // IDENTIFICACIÓN DEL CONDUCTOR
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Tooltip(
+                          message: 'Ver perfil completo',
+                          child: InkWell(
+                            onTap: abrirPerfil,
+                            borderRadius: BorderRadius.circular(42),
+                            child: CircleAvatar(
+                              radius: 40,
+                              backgroundColor: Colors.grey.shade200,
+                              child: imageUrl.isEmpty
+                                  ? const Icon(
+                                Icons.person,
+                                size: 44,
+                                color: Colors.grey,
+                              )
+                                  : ClipOval(
+                                child: Image.network(
+                                  imageUrl,
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) {
+                                    return const Icon(
+                                      Icons.person,
+                                      size: 44,
+                                      color: Colors.grey,
+                                    );
+                                  },
+                                ),
+                              ),
                             ),
                           ),
-                        );
-                      },
-                      child: CircleAvatar(
-                        radius: 50,
-                        backgroundColor: Colors.grey.shade200,
-                        child: imageUrl.isEmpty
-                            ? const Icon(
-                          Icons.person,
-                          size: 55,
-                          color: Colors.grey,
-                        )
-                            : ClipOval(
-                          child: Image.network(
-                            imageUrl,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) {
-                              return const Icon(
-                                Icons.person,
-                                size: 55,
-                                color: Colors.grey,
-                              );
-                            },
+                        ),
+
+                        const SizedBox(width: 16),
+
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nombreVisible,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              // PLACA DEL VEHÍCULO
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFDF64),
+                                  borderRadius:
+                                  BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: const Color(0xFFB59B35),
+                                  ),
+                                ),
+                                child: Text(
+                                  placaFormateada.isEmpty
+                                      ? 'Sin placa'
+                                      : placaFormateada,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 6),
+
+                              Text(
+                                'Conductor del servicio',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colores.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // INFORMACIÓN DE CONTACTO
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: colores.outlineVariant,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.phone_outlined,
+                              color: Colors.green.shade700,
+                              size: 24,
+                            ),
+                          ),
+
+                          const SizedBox(width: 14),
+
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Celular / WhatsApp',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colores.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                SelectableText(
+                                  celular.isEmpty
+                                      ? 'No registrado'
+                                      : celular,
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ACCESO AL PERFIL COMPLETO
+                    Material(
+                      color: colores.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: colores.outlineVariant,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        leading: Icon(
+                          Icons.badge_outlined,
+                          color: colores.primary,
+                          size: 28,
+                        ),
+                        title: const Text(
+                          'Ver perfil completo',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Documentos, vehículos y disciplina',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                        ),
+                        onTap: abrirPerfil,
+                      ),
+                    ),
+
+                    // GESTIÓN DISCIPLINARIA
+                    if (widget.puedeSancionar) ...[
+                      const SizedBox(height: 20),
+
+                      const Divider(),
+
+                      const SizedBox(height: 12),
+
+                      Text(
+                        'GESTIÓN DISCIPLINARIA',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.8,
+                          color: colores.onSurfaceVariant,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Material(
+                        color: Colors.red.shade50,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: Colors.red.shade200,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          contentPadding:
+                          const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          leading: Icon(
+                            Icons.gavel,
+                            color: Colors.red.shade700,
+                            size: 28,
+                          ),
+                          title: Text(
+                            'Aplicar sanción manual',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.red.shade800,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Registrar una infracción del conductor',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.red.shade700,
+                            ),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right,
+                            color: Colors.red.shade700,
+                          ),
+                          onTap: () async {
+                            if (!mounted ||
+                                !widget.puedeSancionar) {
+                              return;
+                            }
+
+                            await FormularioSancionManual.mostrar(
+                              dialogContext,
+                              conductorId: driverDoc.id,
+                              nombreConductor: nombreVisible,
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 22),
+
+                    // CERRAR VENTANA
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 15,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                        },
+                        child: const Text(
+                          'Cerrar',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_outline),
-                    title: const Text('Nombre'),
-                    subtitle: Text(
-                      nombres.isEmpty ? 'No registrado' : nombres,
-                    ),
-                  ),
-
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.badge_outlined),
-                    title: const Text('Apellido'),
-                    subtitle: Text(
-                      apellidos.isEmpty ? 'No registrado' : apellidos,
-                    ),
-                  ),
-
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.phone_outlined),
-                    title: const Text('Celular / WhatsApp'),
-                    subtitle: Text(
-                      celular.isEmpty ? 'No registrado' : celular,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
-                    ),
-                  ),
-
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.directions_car_outlined),
-                    title: const Text('Placa'),
-                    subtitle: Text(
-                      placaFormateada.isEmpty
-                          ? 'No registrada'
-                          : placaFormateada,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                },
-                child: const Text('Cerrar'),
-              ),
-            ],
           );
         },
       );
