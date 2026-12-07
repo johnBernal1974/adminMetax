@@ -143,6 +143,13 @@ class _SideBarState extends State<SideBar> {
                   icon: Icons.payments_outlined,
                   press: () => _go('recarga_info_page'),
                 ),
+              if (_canSee(role, 'estado_suscripciones_page'))
+                DrawerListTitle(
+                  title: "Estado de suscripciones",
+                  icon: Icons.fact_check_outlined,
+                  press: () => _go('estado_suscripciones_page'),
+                ),
+
               if (_canSee(role, 'suscripciones_admin_page'))
                 DrawerListTitle(
                   title: "Suscripciones",

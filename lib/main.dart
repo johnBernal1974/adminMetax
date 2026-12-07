@@ -42,6 +42,7 @@ import 'controllers/menu_controller.dart';
 import 'providers/driver_provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'Pages/Suscripciones/estado_suscripciones_page.dart';
 
 // ✅ IMPORTA el guard (debes crear este archivo)
 import 'helpers/admin_guard.dart';
@@ -164,6 +165,7 @@ class MyApp extends StatelessWidget {
           if (name == 'prices_page') return _guardedRoute(const PricesPage(), settings);
           if (name == 'recarga_info_page') return _guardedRoute(const AdminTransaccionesPage(), settings);
           if (name == 'suscripciones_admin_page') return _guardedRoute(const SuscripcionesAdminPage(), settings);
+          if (name == 'estado_suscripciones_page') return _guardedRoute(const EstadoSuscripcionesPage(), settings);
           if (name == 'historial_viajes_page') return _guardedRoute(const TravelHistoryPage(), settings);
           if (name == 'map_drivers_admin_page') return _guardedRoute(const AdminDriversMapPage(), settings);
           if (name == 'registro_porteria_page') return _guardedRoute(const RegistroPorteriaPage(), settings);

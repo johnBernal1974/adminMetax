@@ -29,6 +29,7 @@ class RoutePermissions {
     'recarga_info_page': {'operadorFull'},
 
     'suscripciones_admin_page': {'operadorFull', 'adminRecargas', 'contador'},
+    'estado_suscripciones_page': {'operadorFull', 'contador'},
 
     /// 🔥 portería
     'registro_porteria_page': {'operadorFull', 'operador_bases'},

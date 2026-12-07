@@ -75,6 +75,10 @@ class Driver {
   String? suscripcionTipo;
   bool promocionUtilizada;
   bool pruebaUtilizada;
+  final Timestamp? lastSeen;
+  final Timestamp? conexionInicio;
+  final Timestamp? ultimaDesconexion;
+  final int tiempoConexionSegundos;
 
 
   Driver({
@@ -140,6 +144,11 @@ class Driver {
     this.suscripcionTipo,
     this.promocionUtilizada = false,
     this.pruebaUtilizada = false,
+
+    this.lastSeen,
+    this.conexionInicio,
+    this.ultimaDesconexion,
+    this.tiempoConexionSegundos = 0,
   });
 
   factory Driver.fromJson(Map<String, dynamic> json) {
@@ -238,6 +247,21 @@ class Driver {
 
       promocionUtilizada: suscripcion["promocion_utilizada"] == true,
       pruebaUtilizada: suscripcion["prueba_utilizada"] == true,
+      lastSeen: json["lastSeen"] is Timestamp
+          ? json["lastSeen"] as Timestamp
+          : null,
+
+      conexionInicio: json["conexionInicio"] is Timestamp
+          ? json["conexionInicio"] as Timestamp
+          : null,
+
+      ultimaDesconexion: json["ultimaDesconexion"] is Timestamp
+          ? json["ultimaDesconexion"] as Timestamp
+          : null,
+
+      tiempoConexionSegundos: json["tiempoConexionSegundos"] is num
+          ? (json["tiempoConexionSegundos"] as num).toInt()
+          : 0,
 
     );
   }
