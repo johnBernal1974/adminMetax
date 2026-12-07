@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data';
 
 import '../../common/main_layout.dart';
 
@@ -267,7 +271,9 @@ class _SuscripcionesAdminPageState
       ) {
     return Container(
       width: double.infinity,
-      height: 125,
+      constraints: const BoxConstraints(
+        minHeight: 125,
+      ),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color.withOpacity(0.06),
@@ -332,16 +338,22 @@ class _SuscripcionesAdminPageState
             Colors.grey.shade200,
           ),
           columnSpacing: 22,
-          columns: const [
-            DataColumn(label: Text('Fecha')),
-            DataColumn(label: Text('Conductor')),
-            DataColumn(label: Text('Tipo')),
-            DataColumn(label: Text('Valor suscripción')),
-            DataColumn(label: Text('Crédito utilizado')),
-            DataColumn(label: Text('Dinero recibido')),
-            DataColumn(label: Text('Medio de pago')),
-            DataColumn(label: Text('Operador')),
-            DataColumn(label: Text('Comprobante')),
+          columns: [
+            const DataColumn(label: Text('Fecha')),
+            const DataColumn(label: Text('Conductor')),
+            const DataColumn(label: Text('Tipo')),
+            const DataColumn(label: Text('Valor suscripción')),
+            const DataColumn(label: Text('Crédito utilizado')),
+            const DataColumn(label: Text('Dinero recibido')),
+            const DataColumn(label: Text('Medio de pago')),
+            const DataColumn(label: Text('Operador')),
+            const DataColumn(label: Text('Comprobante')),
+
+            if (_puedeVerSoportes)
+              const DataColumn(
+                label: Text('Soporte de pago'),
+              ),
+
           ],
           rows: pagos.map((doc) {
             final datos = doc.data();
@@ -383,6 +395,8 @@ class _SuscripcionesAdminPageState
                         ?? doc.id,
                   ),
                 ),
+                if (_puedeVerSoportes)
+                  DataCell(_botonSoporte(doc)),
               ],
             );
           }).toList(),
@@ -473,10 +487,338 @@ class _SuscripcionesAdminPageState
                       ?? datos['referencia']?.toString()
                       ?? doc.id,
                 ),
+                if (_puedeVerSoportes) ...[
+                  const SizedBox(height: 8),
+                  _botonSoporte(doc),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  static const String _uidMaster = 'jKuQARsT4hNwGDo9oi9GqpVkH5t2';
+
+  static const String _uidContador = 'u8Tl3T6fJTP8Hpe47nOQVy7cJ1J3';
+
+  final Set<String> _soportesSubiendo = {};
+
+  bool get _esMaster =>
+      FirebaseAuth.instance.currentUser?.uid == _uidMaster;
+
+  bool get _puedeVerSoportes {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    return uid == _uidMaster || uid == _uidContador;
+  }
+
+  Future<void> _subirSoporte(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc,
+      ) async {
+    if (!_esMaster || _soportesSubiendo.contains(doc.id)) return;
+
+    setState(() {
+      _soportesSubiendo.add(doc.id);
+    });
+
+    try {
+      final resultado = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png'],
+        allowMultiple: false,
+        withData: true,
+      );
+
+      if (resultado == null || !mounted) return;
+
+      final archivo = resultado.files.single;
+      final Uint8List? bytes = archivo.bytes;
+
+      if (bytes == null || bytes.isEmpty) {
+        throw Exception('No fue posible leer la imagen.');
+      }
+
+      if (bytes.length > 5 * 1024 * 1024) {
+        throw Exception('La imagen no puede superar los 5 MB.');
+      }
+
+      final extension = archivo.extension?.toLowerCase();
+
+      if (!['jpg', 'jpeg', 'png'].contains(extension)) {
+        throw Exception('Selecciona una imagen JPG, JPEG o PNG.');
+      }
+
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+
+      if (uid != _uidMaster) {
+        throw Exception('No tienes autorización.');
+      }
+
+      // Verificar que el pago todavía existe y no tiene soporte.
+      final pagoActual = await doc.reference.get(
+        const GetOptions(source: Source.server),
+      );
+
+      final datos = pagoActual.data();
+
+      if (datos == null || datos['estado'] != 'aplicado') {
+        throw Exception('El pago no está disponible.');
+      }
+
+      if ((datos['soporte_path'] ?? '').toString().isNotEmpty) {
+        throw Exception('Este pago ya tiene un soporte registrado.');
+      }
+
+      final esPng = extension == 'png';
+
+      final ruta =
+          'suscripciones_soportes/${doc.id}/comprobante';
+      final referencia = FirebaseStorage.instance.ref(ruta);
+
+      bool soporteExiste = false;
+
+      try {
+        await referencia.getMetadata();
+        soporteExiste = true;
+      } on FirebaseException catch (e) {
+        if (e.code != 'object-not-found') {
+          rethrow;
+        }
+      }
+
+      if (!soporteExiste) {
+        await referencia.putData(
+          bytes,
+          SettableMetadata(
+            contentType: esPng ? 'image/png' : 'image/jpeg',
+          ),
+        );
+      } else {
+        debugPrint(
+          '[Suscripciones] Recuperando soporte existente: ${doc.id}',
+        );
+      }
+
+      await _firestore.runTransaction((transaction) async {
+        final pago = await transaction.get(doc.reference);
+        final datosPago = pago.data();
+
+        if (datosPago == null ||
+            datosPago['estado'] != 'aplicado') {
+          throw Exception('El pago no está disponible.');
+        }
+
+        if ((datosPago['soporte_path'] ?? '')
+            .toString()
+            .isNotEmpty) {
+          throw Exception('El pago ya tiene un soporte.');
+        }
+
+        transaction.update(doc.reference, {
+          'soporte_path': ruta,
+          'soporte_subido_por': uid,
+          'soporte_subido_en': FieldValue.serverTimestamp(),
+        });
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            soporteExiste
+                ? 'Se recuperó el soporte original. '
+                'La nueva imagen no fue utilizada.'
+                : 'Soporte guardado correctamente.',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      debugPrint('[Suscripciones] Error al guardar soporte: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo guardar el soporte: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _soportesSubiendo.remove(doc.id);
+        });
+      }
+    }
+  }
+
+  Future<void> _verSoporte(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc,
+      ) async {
+    if (!_puedeVerSoportes) return;
+
+    final ruta =
+        doc.data()['soporte_path']?.toString() ?? '';
+
+    if (ruta.isEmpty) return;
+
+    final rutaEsperada =
+        'suscripciones_soportes/${doc.id}/comprobante';
+
+    if (ruta != rutaEsperada) {
+      return;
+    }
+
+    final imagen = FirebaseStorage.instance
+        .ref(ruta)
+        .getData(5 * 1024 * 1024);
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SizedBox(
+            width: 850,
+            height: MediaQuery.of(dialogContext).size.height * 0.80,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.receipt_long),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Soporte de pago',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Cerrar',
+                        icon: const Icon(Icons.close),
+                        onPressed: () =>
+                            Navigator.of(dialogContext).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: FutureBuilder<Uint8List?>(
+                    future: imagen,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState !=
+                          ConnectionState.done) {
+                        return const Center(
+                          child: CircularProgressIndicator(),
+                        );
+                      }
+
+                      if (snapshot.hasError ||
+                          snapshot.data == null) {
+                        return const Center(
+                          child: Text(
+                            'No fue posible cargar el soporte.',
+                          ),
+                        );
+                      }
+
+                      return InteractiveViewer(
+                        minScale: 1,
+                        maxScale: 5,
+                        child: Center(
+                          child: Image.memory(
+                            snapshot.data!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Center(
+                                child: Text(
+                                  'La imagen no es válida.',
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _botonSoporte(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc,
+      ) {
+    if (!_puedeVerSoportes) {
+      return const SizedBox.shrink();
+    }
+
+    final tieneSoporte =
+        (doc.data()['soporte_path'] ?? '')
+            .toString()
+            .isNotEmpty;
+
+    final subiendo = _soportesSubiendo.contains(doc.id);
+
+    if (subiendo) {
+      return const SizedBox(
+        width: 22,
+        height: 22,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+        ),
+      );
+    }
+
+    if (tieneSoporte) {
+      return TextButton.icon(
+        onPressed: () => _verSoporte(doc),
+        icon: const Icon(
+          Icons.image_outlined,
+          size: 20,
+        ),
+        label: const Text('Ver soporte'),
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.green.shade800,
+        ),
+      );
+    }
+
+    if (!_esMaster) {
+      return const Text(
+        'Sin soporte',
+        style: TextStyle(
+          color: Colors.grey,
+          fontSize: 12,
+        ),
+      );
+    }
+
+    return TextButton.icon(
+      onPressed: () => _subirSoporte(doc),
+      icon: const Icon(
+        Icons.upload_file,
+        size: 20,
+      ),
+      label: const Text('Subir soporte'),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.blue.shade800,
       ),
     );
   }
