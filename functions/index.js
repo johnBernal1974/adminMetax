@@ -1047,3 +1047,271 @@ exports.registrarPagoManualSuscripcion = onCall(
     }
   }
 );
+
+exports.otorgarSuscripcionCortesia = onCall(
+  { region: "us-central1" },
+  async (request) => {
+
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Debe iniciar sesión."
+      );
+    }
+
+    const {
+      conductorId,
+      dias,
+      motivo,
+      operacionId,
+    } = request.data || {};
+
+       if (
+         typeof conductorId !== "string" ||
+         !conductorId.trim() ||
+         conductorId.includes("/") ||
+         !Number.isSafeInteger(dias) ||
+         dias <= 0 ||
+         typeof motivo !== "string" ||
+         !motivo.trim() ||
+         typeof operacionId !== "string" ||
+         !/^[A-Za-z0-9]{20}$/.test(operacionId)
+       ) {
+         throw new HttpsError(
+           "invalid-argument",
+           "Datos de cortesía inválidos."
+         );
+       }
+
+       const db = admin.firestore();
+
+    const operadorRef = db.collection("Operadores")
+      .doc(request.auth.uid);
+
+    const conductorRef = db.collection("Drivers")
+      .doc(conductorId);
+
+    const historialRef = db
+      .collection("suscripciones_pagos")
+      .doc(`cortesia_${operacionId}`);
+
+    const DIA_MS = 86400000;
+    const COLOMBIA_MS = 5 * 3600000;
+
+    try {
+
+      const resultado = await db.runTransaction(async (tx) => {
+
+        const [
+          operadorSnap,
+          conductorSnap,
+          historialSnap,
+        ] = await Promise.all([
+          tx.get(operadorRef),
+          tx.get(conductorRef),
+          tx.get(historialRef),
+        ]);
+
+        const operador = operadorSnap.data();
+
+        // Exclusivamente Master.
+        if (
+          !operadorSnap.exists ||
+          operador.activo !== true ||
+          operador["20_Rol"] !== "Master"
+        ) {
+          throw new HttpsError(
+            "permission-denied",
+            "Solo el Master puede otorgar cortesías."
+          );
+        }
+
+        // Evitar aplicar dos veces la misma cortesía.
+        if (historialSnap.exists) {
+
+          const anterior = historialSnap.data();
+
+          if (
+            anterior.tipo === "cortesia" &&
+            anterior.estado === "aplicado" &&
+            anterior.conductor_id === conductorId &&
+            anterior.dias_servicio === dias &&
+            anterior.motivo === motivo.trim() &&
+            anterior.operador_id === request.auth.uid
+          ) {
+            return {
+              aplicado: true,
+              yaAplicado: true,
+              referencia: historialRef.id,
+              diasOtorgados: dias,
+              vigenteHasta:
+                anterior.vigencia_otorgada.vigente_hasta.toMillis(),
+            };
+          }
+
+          throw new HttpsError(
+            "already-exists",
+            "Esta operación ya fue registrada."
+          );
+        }
+
+        if (!conductorSnap.exists) {
+          throw new HttpsError(
+            "not-found",
+            "Conductor no encontrado."
+          );
+        }
+
+        const conductor = conductorSnap.data();
+        const suscripcion = conductor.suscripcion || {};
+
+        if (
+          conductor.Verificacion_Status !== "activado" ||
+          conductor["38_Esta_bloqueado"] === true
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "El conductor debe estar activado y no bloqueado."
+          );
+        }
+
+        const ahora = Date.now();
+
+        const inicioHoy =
+          Math.floor(
+            (ahora - COLOMBIA_MS) / DIA_MS
+          ) * DIA_MS + COLOMBIA_MS;
+
+        const vencimientoActual =
+          suscripcion.vigente_hasta?.toMillis() ?? 0;
+
+        const inicio = Math.max(
+          inicioHoy,
+          vencimientoActual
+        );
+
+        const fin = inicio + dias * DIA_MS;
+
+        if (
+          !Number.isSafeInteger(fin) ||
+          fin > 253402300799999 ||
+          fin <= ahora
+        ) {
+          throw new HttpsError(
+            "invalid-argument",
+            "La vigencia solicitada es inválida."
+          );
+        }
+
+        const timestamp =
+          admin.firestore.FieldValue.serverTimestamp();
+
+        const vigenteDesde =
+          admin.firestore.Timestamp.fromMillis(inicio);
+
+        const vigenteHasta =
+          admin.firestore.Timestamp.fromMillis(fin);
+
+        const nuevaSuscripcion = {
+          ...suscripcion,
+
+          vigente_desde:
+            vencimientoActual > ahora &&
+            suscripcion.vigente_desde
+              ? suscripcion.vigente_desde
+              : vigenteDesde,
+
+          vigente_hasta: vigenteHasta,
+
+          tipo_vigencia: "cortesia",
+
+          actualizado_en: timestamp,
+        };
+
+        // Actualizar únicamente la suscripción.
+        tx.update(conductorRef, {
+          suscripcion: nuevaSuscripcion,
+        });
+
+        // Registrar la cortesía en el historial.
+        tx.create(historialRef, {
+
+          conductor_id: conductorId,
+
+          referencia: historialRef.id,
+
+          tipo: "cortesia",
+
+          estado: "aplicado",
+
+          medio_pago: "cortesia",
+
+          valor_suscripcion: 0,
+
+          valor_pagado: 0,
+
+          valor_pendiente: 0,
+
+          credito_aplicado: 0,
+
+          credito_restante:
+            conductor["32_Saldo_Recarga"] ?? 0,
+
+          dias_servicio: dias,
+          motivo: motivo.trim(),
+
+          operador_id: request.auth.uid,
+
+          operador_nombre:
+            `${operador["01_Nombres"] || ""} ` +
+            `${operador["02_Apellidos"] || ""}`,
+
+          operador_rol: "Master",
+
+          vigencia_anterior:
+            suscripcion.vigente_hasta ?? null,
+
+          vigencia_otorgada: {
+            vigente_desde: vigenteDesde,
+            vigente_hasta: vigenteHasta,
+          },
+
+          creado_en: timestamp,
+
+          aplicado_en: timestamp,
+        });
+
+        return {
+          aplicado: true,
+          referencia: historialRef.id,
+          diasOtorgados: dias,
+          vigenteHasta: fin,
+        };
+
+      });
+
+      console.log(
+        "[SUSCRIPCION_CORTESIA]",
+        resultado
+      );
+
+      return resultado;
+
+    } catch (error) {
+
+      console.error(
+        "[SUSCRIPCION_CORTESIA] Error:",
+        error.message
+      );
+
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible otorgar la cortesía."
+      );
+    }
+  }
+);

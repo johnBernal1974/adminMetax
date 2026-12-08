@@ -1842,6 +1842,10 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
         driver.verificacionStatus == 'activado' &&
         !driver.the38EstaBloqueado;
 
+    final puedeOtorgarCortesia = rol == 'Master' &&
+        driver.verificacionStatus == 'activado' &&
+        !driver.the38EstaBloqueado;
+
     // COMPONENTE REUTILIZABLE PARA LOS INDICADORES
     Widget dato({
       required String titulo,
@@ -1972,6 +1976,30 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
           foregroundColor: Colors.white,
           padding: EdgeInsets.symmetric(
             horizontal: horizontal ? 14 : 12,
+            vertical: 14,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
+
+    Widget botonCortesia() {
+      return ElevatedButton.icon(
+        onPressed: () {
+          _mostrarCortesiaSuscripcion(driver);
+        },
+        icon: const Icon(
+          Icons.card_giftcard,
+          size: 18,
+        ),
+        label: const Text('Otorgar cortesía'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF15803D),
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
             vertical: 14,
           ),
           shape: RoundedRectangleBorder(
@@ -2133,6 +2161,10 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                   ],
 
                   botonHistorial(true),
+                  if (puedeOtorgarCortesia) ...[
+                    const SizedBox(width: 10),
+                    botonCortesia(),
+                  ],
                 ],
               );
             }
@@ -2221,6 +2253,14 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                   width: double.infinity,
                   child: botonHistorial(false),
                 ),
+
+                if (puedeOtorgarCortesia) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: botonCortesia(),
+                  ),
+                ],
               ],
             );
           },
@@ -2486,6 +2526,252 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _mostrarCortesiaSuscripcion(Driver driver) async {
+    if (rol != 'Master' ||
+        driver.verificacionStatus != 'activado' ||
+        driver.the38EstaBloqueado) {
+      return;
+    }
+
+    final formularioKey = GlobalKey<FormState>();
+
+    String diasTexto = '';
+    String motivo = '';
+    bool procesando = false;
+
+    final operacionId = FirebaseFirestore.instance
+        .collection('suscripciones_pagos')
+        .doc()
+        .id;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+          title: const Row(
+            children: [
+              Icon(
+                Icons.card_giftcard,
+                color: Color(0xFF15803D),
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text('Otorgar cortesía'),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 450,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formularioKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Conductor',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '${driver.the01Nombres ?? ''} '
+                          '${driver.the02Apellidos ?? ''}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    TextFormField(
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Días de cortesía',
+                        hintText: 'Ejemplo: 15',
+                        prefixIcon: Icon(Icons.calendar_month),
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (value) => diasTexto = value,
+                      validator: (value) {
+                        final dias = int.tryParse(
+                          value?.trim() ?? '',
+                        );
+
+                        if (dias == null || dias <= 0) {
+                          return 'Ingresa una cantidad válida de días';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Motivo de la cortesía',
+                        hintText: 'Escribe el motivo...',
+                        alignLabelWithHint: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (value) => motivo = value,
+                      validator: (value) {
+                        if (value == null ||
+                            value.trim().isEmpty) {
+                          return 'Debes ingresar el motivo';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF15803D)
+                            .withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Los días otorgados se adicionarán a la '
+                            'vigencia actual, si existe. Esta operación '
+                            'no genera cobros ni descuentos de saldo.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF15803D),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+                actions: [
+                  TextButton(
+                    onPressed: procesando
+                        ? null
+                        : () {
+                      Navigator.pop(dialogContext);
+                    },
+                    child: const Text('Cancelar'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: procesando
+                        ? null
+                        : () async {
+                      if (procesando) return;
+
+                      if (!formularioKey.currentState!.validate()) {
+                        return;
+                      }
+
+                      final dias = int.parse(diasTexto.trim());
+
+                      setDialogState(() {
+                        procesando = true;
+                      });
+
+                      try {
+                        await _functions
+                            .httpsCallable(
+                          'otorgarSuscripcionCortesia',
+                        )
+                            .call({
+                          'conductorId': driver.id,
+                          'dias': dias,
+                          'motivo': motivo.trim(),
+                          'operacionId': operacionId,
+                        });
+
+                        if (!mounted) return;
+
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
+
+                        ScaffoldMessenger.of(this.context)
+                            .showSnackBar(
+                          SnackBar(
+                            backgroundColor: const Color(0xFF15803D),
+                            content: Text(
+                              'Se otorgaron $dias días de cortesía '
+                                  'correctamente.',
+                            ),
+                          ),
+                        );
+                      } on FirebaseFunctionsException catch (e) {
+                        if (!mounted) return;
+
+                        ScaffoldMessenger.of(this.context)
+                            .showSnackBar(
+                          SnackBar(
+                            backgroundColor: Colors.red,
+                            content: Text(
+                              e.message ??
+                                  'No fue posible otorgar la cortesía.',
+                            ),
+                          ),
+                        );
+                      } catch (e) {
+                        if (!mounted) return;
+
+                        ScaffoldMessenger.of(this.context)
+                            .showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Colors.red,
+                            content: Text(
+                              'No se pudo confirmar la operación. '
+                                  'Verifica la vigencia antes de volver a intentarlo.',
+                            ),
+                          ),
+                        );
+                      } finally {
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            procesando = false;
+                          });
+                        }
+                      }
+                    },
+                    icon: procesando
+                        ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                        : const Icon(Icons.card_giftcard),
+                    label: Text(
+                      procesando
+                          ? 'Procesando...'
+                          : 'Otorgar cortesía',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF15803D),
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
     );
   }
 

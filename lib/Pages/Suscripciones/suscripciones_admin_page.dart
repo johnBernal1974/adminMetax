@@ -64,6 +64,14 @@ class _SuscripcionesAdminPageState
         .subtract(const Duration(hours: 5));
   }
 
+  dynamic _fechaRegistro(Map<String, dynamic> datos) {
+    if (datos['tipo'] == 'cortesia') {
+      return datos['aplicado_en'] ?? datos['creado_en'];
+    }
+
+    return datos['pagado_en'];
+  }
+
   String _formatearFecha(dynamic valor) {
     final fecha = _fechaColombia(valor);
 
@@ -228,7 +236,7 @@ class _SuscripcionesAdminPageState
       return true;
     }
 
-    final fecha = _fechaColombia(datos['pagado_en']);
+    final fecha = _fechaColombia(_fechaRegistro(datos));
 
     if (fecha == null) return false;
 
@@ -361,7 +369,7 @@ class _SuscripcionesAdminPageState
             return DataRow(
               cells: [
                 DataCell(
-                  Text(_formatearFecha(datos['pagado_en'])),
+                  Text(_formatearFecha(_fechaRegistro(datos))),
                 ),
                 DataCell(_conductor(datos)),
                 DataCell(Text(_tipo(datos['tipo']))),
@@ -446,7 +454,7 @@ class _SuscripcionesAdminPageState
       child: ExpansionTile(
         title: _conductor(datos),
         subtitle: Text(
-          '${_formatearFecha(datos['pagado_en'])}\n'
+          '${_formatearFecha(_fechaRegistro(datos))}\n'
               '${_tipo(datos['tipo'])} · '
               '${_medio(datos['medio_pago'])}',
           style: const TextStyle(fontSize: 11),
@@ -855,10 +863,10 @@ class _SuscripcionesAdminPageState
 
           pagos.sort((a, b) {
             final fechaA =
-            _fechaColombia(a.data()['pagado_en']);
+            _fechaColombia(_fechaRegistro(a.data()));
 
             final fechaB =
-            _fechaColombia(b.data()['pagado_en']);
+            _fechaColombia(_fechaRegistro(b.data()));
 
             if (fechaA == null && fechaB == null) return 0;
             if (fechaA == null) return 1;
@@ -940,7 +948,7 @@ class _SuscripcionesAdminPageState
                     ),
                     _indicador(
                       'Suscripciones pagadas',
-                      '${pagos.length}',
+                      '${pagos.where((doc) => doc.data()['tipo'] != 'cortesia').length}',
                       Icons.subscriptions_outlined,
                       Colors.blue.shade800,
                     ),
