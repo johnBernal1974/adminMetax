@@ -1803,6 +1803,8 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
     final tipos = {
       'prueba': 'Periodo de prueba',
       'promocion': 'Promoción',
+      'semanal': 'Semanal',
+      'quincenal': 'Quincenal',
       'mensual': 'Mensual',
       'cortesia': 'Cortesía',
     };
@@ -2311,8 +2313,13 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                     .toList();
 
                 registros.sort((a, b) {
-                  final fechaA = a['pagado_en'];
-                  final fechaB = b['pagado_en'];
+                  final fechaA = a['tipo'] == 'cortesia'
+                      ? a['aplicado_en'] ?? a['creado_en']
+                      : a['pagado_en'];
+
+                  final fechaB = b['tipo'] == 'cortesia'
+                      ? b['aplicado_en'] ?? b['creado_en']
+                      : b['pagado_en'];
 
                   final tiempoA = fechaA is Timestamp
                       ? fechaA.millisecondsSinceEpoch
@@ -2379,7 +2386,9 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                       }
 
                       final fechaTexto = formatearFecha(
-                        registro['pagado_en'],
+                        registro['tipo'] == 'cortesia'
+                            ? registro['aplicado_en'] ?? registro['creado_en']
+                            : registro['pagado_en'],
                         incluirHora: true,
                       );
 
@@ -2388,15 +2397,23 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                         'nequi': 'Nequi',
                         'efectivo': 'Efectivo',
                         'credito': 'Crédito disponible',
+                        'cortesia': 'Cortesía',
                       };
 
                       final medio =
                           medios[registro['medio_pago']] ??
                               'No disponible';
 
-                      final tipo = registro['tipo'] == 'promocion'
-                          ? 'Promoción de lanzamiento'
-                          : 'Suscripción mensual';
+                      const tiposSuscripcion = {
+                        'promocion': 'Promoción de lanzamiento',
+                        'semanal': 'Suscripción semanal',
+                        'quincenal': 'Suscripción quincenal',
+                        'mensual': 'Suscripción mensual',
+                        'cortesia': 'Suscripción de cortesía',
+                      };
+
+                      final tipo = tiposSuscripcion[registro['tipo']]
+                          ?? 'Suscripción no identificada';
 
                       final valorPagado =
                           (registro['valor_pagado'] as num?)
