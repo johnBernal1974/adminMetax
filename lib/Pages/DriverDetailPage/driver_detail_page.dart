@@ -3624,6 +3624,26 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                 'Correo electrónico',
                 driver.the06Email,
               ),
+              dato(
+                'Versión de Meta X Conductor',
+                driver.appVersion?.trim().isNotEmpty == true
+                    ? driver.appVersion!
+                    : 'Sin información',
+              ),
+              dato(
+                'Número de compilación',
+                driver.appBuildNumber?.toString() ?? 'Sin información',
+              ),
+              dato(
+                'Fecha del registro de versión',
+                driver.appVersionUpdatedAt != null
+                    ? driver.appVersionUpdatedAt!
+                    .toDate()
+                    .toLocal()
+                    .toString()
+                    .substring(0, 19)
+                    : 'Sin información',
+              ),
               const Text(
                 'Celular',
                 style: TextStyle(

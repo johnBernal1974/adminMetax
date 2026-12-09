@@ -1113,6 +1113,12 @@ class _ConductoresPageState extends State<ConductoresPage> {
         const DataColumn(label: Text('Apellidos', style: TextStyle(fontWeight: FontWeight.bold))),
         const DataColumn(label: Text('Identificación', style: TextStyle(fontWeight: FontWeight.bold))),
         const DataColumn(label: Text('Celular', style: TextStyle(fontWeight: FontWeight.bold))),
+        const DataColumn(
+          label: Text(
+            'Versión app',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
         const DataColumn(label: Text('Fecha registro', style: TextStyle(fontWeight: FontWeight.bold))),
 
         // 🔒 COLUMNAS CONDICIONALES SEGÚN ROL
@@ -1177,6 +1183,19 @@ class _ConductoresPageState extends State<ConductoresPage> {
             DataCell(Text(driver.the02Apellidos ?? "Apellidos no disponibles", style: const TextStyle(color: Colors.black))),
             DataCell(Text(driver.the03NumeroDocumento ?? "Documento no disponible")),
             DataCell(Text(driver.the07Celular ?? "Celular no disponible")),
+            DataCell(
+              Text(
+                driver.appVersion?.trim().isNotEmpty == true
+                    ? driver.appVersion!
+                    : 'Sin registro',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: driver.appVersion?.trim().isNotEmpty == true
+                      ? Colors.black87
+                      : Colors.grey,
+                ),
+              ),
+            ),
             DataCell(
               Builder(
                 builder: (_) {

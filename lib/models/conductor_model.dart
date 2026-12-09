@@ -80,6 +80,10 @@ class Driver {
   final Timestamp? ultimaDesconexion;
   final int tiempoConexionSegundos;
 
+  final String? appVersion;
+  final int? appBuildNumber;
+  final Timestamp? appVersionUpdatedAt;
+
 
   Driver({
     required this.id,
@@ -149,6 +153,10 @@ class Driver {
     this.conexionInicio,
     this.ultimaDesconexion,
     this.tiempoConexionSegundos = 0,
+
+    this.appVersion,
+    this.appBuildNumber,
+    this.appVersionUpdatedAt,
   });
 
   factory Driver.fromJson(Map<String, dynamic> json) {
@@ -262,6 +270,18 @@ class Driver {
       tiempoConexionSegundos: json["tiempoConexionSegundos"] is num
           ? (json["tiempoConexionSegundos"] as num).toInt()
           : 0,
+
+      appVersion: json["app_version"] is String
+          ? json["app_version"] as String
+          : null,
+
+      appBuildNumber: json["app_build_number"] is int
+          ? json["app_build_number"] as int
+          : null,
+
+      appVersionUpdatedAt: json["app_version_updated_at"] is Timestamp
+          ? json["app_version_updated_at"] as Timestamp
+          : null,
 
     );
   }
