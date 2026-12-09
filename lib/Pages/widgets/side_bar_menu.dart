@@ -156,6 +156,12 @@ class _SideBarState extends State<SideBar> {
                   icon: Icons.subscriptions_outlined,
                   press: () => _go('suscripciones_admin_page'),
                 ),
+              if (_canSee(role, 'gastos_page'))
+                DrawerListTitle(
+                  title: "Gastos",
+                  icon: Icons.account_balance_wallet_outlined,
+                  press: () => _go('gastos_page'),
+                ),
               if (_canSee(role, 'bonos_admin_page'))
                 DrawerListTitle(
                   title: "Bonos Conductores",

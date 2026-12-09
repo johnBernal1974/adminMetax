@@ -1289,3 +1289,679 @@ exports.otorgarSuscripcionCortesia = onCall(
     }
   }
 );
+
+// ======================================================
+// GESTIÓN DE GASTOS - META X ADMINISTRADOR
+// ======================================================
+
+async function verificarPermisoGastos(request, soloMaster = false) {
+  if (!request.auth) {
+    throw new HttpsError(
+      "unauthenticated",
+      "Debe iniciar sesión."
+    );
+  }
+
+  const operadorSnap = await admin.firestore()
+    .collection("Operadores")
+    .doc(request.auth.uid)
+    .get();
+
+  const operador = operadorSnap.data();
+
+  if (!operadorSnap.exists || operador.activo !== true) {
+    throw new HttpsError(
+      "permission-denied",
+      "Operador no autorizado."
+    );
+  }
+
+  const rol = operador["20_Rol"];
+
+  const autorizado = soloMaster
+    ? rol === "Master"
+    : rol === "Master" || rol === "contador";
+
+  if (!autorizado) {
+    throw new HttpsError(
+      "permission-denied",
+      "No tiene permisos para esta operación."
+    );
+  }
+
+  return {
+    uid: request.auth.uid,
+    rol: rol,
+    nombre: (
+      `${operador["01_Nombres"] || ""} ` +
+      `${operador["02_Apellidos"] || ""}`
+    ).trim(),
+  };
+}
+
+
+// ======================================================
+// CONSULTAR GASTOS POR MES Y AÑO
+// ======================================================
+
+exports.consultarGastos = onCall(
+  { region: "us-central1" },
+  async (request) => {
+
+    await verificarPermisoGastos(request);
+
+    const { mes, anio } = request.data || {};
+
+    if (
+      !Number.isInteger(mes) ||
+      mes < 1 ||
+      mes > 12 ||
+      !Number.isInteger(anio) ||
+      anio < 2000 ||
+      anio > 2100
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "El período seleccionado no es válido."
+      );
+    }
+
+    // Inicio y fin del mes en horario de Colombia.
+    const inicio = new Date(
+      Date.UTC(anio, mes - 1, 1, 5, 0, 0)
+    );
+
+    const fin = new Date(
+      Date.UTC(anio, mes, 1, 5, 0, 0)
+    );
+
+    const snapshot = await admin.firestore()
+      .collection("Gastos")
+      .where("fecha_gasto", ">=", inicio)
+      .where("fecha_gasto", "<", fin)
+      .orderBy("fecha_gasto", "desc")
+      .get();
+
+    let total = 0;
+
+    const gastos = snapshot.docs.map((doc) => {
+      const datos = doc.data();
+
+      const valor = Number.isSafeInteger(datos.valor)
+        ? datos.valor
+        : 0;
+
+      total += valor;
+
+      return {
+        id: doc.id,
+        concepto: datos.concepto || "",
+        valor: valor,
+        fecha_gasto:
+          datos.fecha_gasto?.toMillis() ?? null,
+        soporte_nombre: datos.soporte_nombre || "",
+        tiene_soporte: Boolean(datos.soporte_ruta),
+        registrado_por: datos.registrado_por || "",
+        registrado_por_nombre:
+          datos.registrado_por_nombre || "",
+        creado_en:
+          datos.creado_en?.toMillis() ?? null,
+        actualizado_en:
+          datos.actualizado_en?.toMillis() ?? null,
+      };
+    });
+
+    return {
+      gastos: gastos,
+      total: total,
+      cantidad: gastos.length,
+    };
+  }
+);
+
+// ======================================================
+// REGISTRAR GASTO - EXCLUSIVAMENTE MASTER
+// ======================================================
+
+exports.registrarGasto = onCall(
+  { region: "us-central1" },
+  async (request) => {
+
+    const operador = await verificarPermisoGastos(
+      request,
+      true
+    );
+
+    const {
+      concepto,
+      valor,
+      fechaGasto,
+      operacionId,
+    } = request.data || {};
+
+    if (
+      typeof concepto !== "string" ||
+      !concepto.trim() ||
+      concepto.trim().length > 300 ||
+      !Number.isSafeInteger(valor) ||
+      valor <= 0 ||
+      typeof fechaGasto !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(fechaGasto) ||
+      typeof operacionId !== "string" ||
+      !/^[A-Za-z0-9]{20}$/.test(operacionId)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Los datos del gasto no son válidos."
+      );
+    }
+
+    // Fecha del gasto en horario de Colombia.
+    const fecha = new Date(
+      `${fechaGasto}T00:00:00-05:00`
+    );
+
+    if (
+      !Number.isFinite(fecha.getTime()) ||
+      fecha.toISOString().slice(0, 10) !== fechaGasto ||
+      fechaGasto < "2000-01-01" ||
+      fechaGasto > "2100-12-31"
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "La fecha del gasto no es válida."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const gastoRef = db
+      .collection("Gastos")
+      .doc(operacionId);
+
+    return await db.runTransaction(async (tx) => {
+
+      const existente = await tx.get(gastoRef);
+
+      if (existente.exists) {
+
+        const anterior = existente.data();
+
+        if (
+          anterior.registrado_por === operador.uid &&
+          anterior.concepto === concepto.trim() &&
+          anterior.valor === valor &&
+          anterior.fecha_gasto?.toMillis() === fecha.getTime()
+        ) {
+          return {
+            registrado: true,
+            gastoId: gastoRef.id,
+            yaRegistrado: true,
+          };
+        }
+
+        throw new HttpsError(
+          "already-exists",
+          "La operación ya fue utilizada."
+        );
+      }
+
+      tx.create(gastoRef, {
+
+        concepto: concepto.trim(),
+
+        valor: valor,
+
+        fecha_gasto:
+          admin.firestore.Timestamp.fromDate(fecha),
+
+        soporte_ruta: null,
+
+        soporte_nombre: null,
+
+        registrado_por: operador.uid,
+
+        registrado_por_nombre: operador.nombre,
+
+        creado_en:
+          admin.firestore.FieldValue.serverTimestamp(),
+
+        actualizado_en:
+          admin.firestore.FieldValue.serverTimestamp(),
+
+      });
+
+      return {
+        registrado: true,
+        gastoId: gastoRef.id,
+        yaRegistrado: false,
+      };
+
+    });
+  }
+);
+
+// ======================================================
+// EDITAR GASTO - EXCLUSIVAMENTE MASTER
+// ======================================================
+
+exports.editarGasto = onCall(
+  { region: "us-central1" },
+  async (request) => {
+
+    const operador = await verificarPermisoGastos(
+      request,
+      true
+    );
+
+    const {
+      gastoId,
+      concepto,
+      valor,
+      fechaGasto,
+    } = request.data || {};
+
+    if (
+      typeof gastoId !== "string" ||
+      !/^[A-Za-z0-9]{20}$/.test(gastoId) ||
+      typeof concepto !== "string" ||
+      !concepto.trim() ||
+      concepto.trim().length > 300 ||
+      !Number.isSafeInteger(valor) ||
+      valor <= 0 ||
+      typeof fechaGasto !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(fechaGasto)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Los datos del gasto no son válidos."
+      );
+    }
+
+    const fecha = new Date(
+      `${fechaGasto}T00:00:00-05:00`
+    );
+
+    if (
+      !Number.isFinite(fecha.getTime()) ||
+      fecha.toISOString().slice(0, 10) !== fechaGasto ||
+      fechaGasto < "2000-01-01" ||
+      fechaGasto > "2100-12-31"
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "La fecha del gasto no es válida."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const gastoRef = db
+      .collection("Gastos")
+      .doc(gastoId);
+
+    await db.runTransaction(async (tx) => {
+
+      const snapshot = await tx.get(gastoRef);
+
+      if (!snapshot.exists) {
+        throw new HttpsError(
+          "not-found",
+          "El gasto no existe."
+        );
+      }
+
+      tx.update(gastoRef, {
+
+        concepto: concepto.trim(),
+
+        valor: valor,
+
+        fecha_gasto:
+          admin.firestore.Timestamp.fromDate(fecha),
+
+        actualizado_en:
+          admin.firestore.FieldValue.serverTimestamp(),
+
+        actualizado_por: operador.uid,
+
+        actualizado_por_nombre: operador.nombre,
+
+      });
+
+    });
+
+    return {
+      actualizado: true,
+      gastoId: gastoId,
+    };
+  }
+);
+
+// ======================================================
+// ADJUNTAR SOPORTE DE GASTO - EXCLUSIVAMENTE MASTER
+// ======================================================
+
+exports.adjuntarSoporteGasto = onCall(
+  {
+    region: "us-central1",
+    memory: "256MiB",
+  },
+  async (request) => {
+
+    const operador = await verificarPermisoGastos(
+      request,
+      true
+    );
+
+    const {
+      gastoId,
+      nombreArchivo,
+      archivoBase64,
+    } = request.data || {};
+
+    const MAX_BYTES = 5 * 1024 * 1024;
+
+    if (
+      typeof gastoId !== "string" ||
+      !/^[A-Za-z0-9]{20}$/.test(gastoId) ||
+      typeof nombreArchivo !== "string" ||
+      !nombreArchivo.trim() ||
+      nombreArchivo.length > 200 ||
+      /[\/\\\x00-\x1F]/.test(nombreArchivo) ||
+      typeof archivoBase64 !== "string" ||
+      !archivoBase64 ||
+      archivoBase64.length > Math.ceil(MAX_BYTES / 3) * 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(archivoBase64)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "El archivo adjunto no es válido."
+      );
+    }
+
+    const extension = nombreArchivo
+      .split(".")
+      .pop()
+      .toLowerCase();
+
+    const formatos = {
+      pdf: "application/pdf",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+    };
+
+    const contentType = formatos[extension];
+
+    if (!contentType) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Solo se permiten archivos PDF, JPG, JPEG y PNG."
+      );
+    }
+
+    const archivo = Buffer.from(
+      archivoBase64,
+      "base64"
+    );
+
+    if (
+      archivo.length === 0 ||
+      archivo.length > MAX_BYTES
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "El archivo no puede superar los 5 MB."
+      );
+    }
+
+    // Verificar la firma básica del archivo.
+    const esPdf =
+      archivo.subarray(0, 5).toString() === "%PDF-";
+
+    const esJpeg =
+      archivo.length >= 3 &&
+      archivo[0] === 0xff &&
+      archivo[1] === 0xd8 &&
+      archivo[2] === 0xff;
+
+    const esPng =
+      archivo.subarray(0, 8).equals(
+        Buffer.from([
+          137, 80, 78, 71, 13, 10, 26, 10,
+        ])
+      );
+
+    if (
+      (extension === "pdf" && !esPdf) ||
+      (["jpg", "jpeg"].includes(extension) && !esJpeg) ||
+      (extension === "png" && !esPng)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "El contenido no corresponde al formato del archivo."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const gastoRef = db
+      .collection("Gastos")
+      .doc(gastoId);
+
+    const snapshot = await gastoRef.get();
+
+    if (!snapshot.exists) {
+      throw new HttpsError(
+        "not-found",
+        "El gasto no existe."
+      );
+    }
+
+    const bucket = admin.storage().bucket(
+      "apptaxi-e641d.firebasestorage.app"
+    );
+
+    const archivoId = db.collection("Gastos").doc().id;
+
+    const rutaNueva =
+      `gastos/${gastoId}/${archivoId}.${extension}`;
+
+    const archivoNuevo = bucket.file(rutaNueva);
+
+    await archivoNuevo.save(archivo, {
+      resumable: false,
+      metadata: {
+        contentType: contentType,
+        cacheControl: "private, no-store",
+      },
+    });
+
+    let rutaAnterior;
+
+    try {
+
+      rutaAnterior = await db.runTransaction(async (tx) => {
+
+        const actual = await tx.get(gastoRef);
+
+        if (!actual.exists) {
+          throw new HttpsError(
+            "not-found",
+            "El gasto no existe."
+          );
+        }
+
+        const anterior = actual.data().soporte_ruta;
+
+        tx.update(gastoRef, {
+
+          soporte_ruta: rutaNueva,
+
+          soporte_nombre: nombreArchivo.trim(),
+
+          soporte_tipo: contentType,
+
+          soporte_tamano: archivo.length,
+
+          actualizado_en:
+            admin.firestore.FieldValue.serverTimestamp(),
+
+          actualizado_por: operador.uid,
+
+          actualizado_por_nombre: operador.nombre,
+
+        });
+
+        return anterior || null;
+
+      });
+
+    } catch (error) {
+
+      console.error(
+        "Error actualizando soporte del gasto:",
+        gastoId,
+        error.message
+      );
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible confirmar el soporte del gasto."
+      );
+    }
+
+    // Eliminar el soporte anterior después de guardar
+    // correctamente la referencia del nuevo archivo.
+    if (
+      typeof rutaAnterior === "string" &&
+      rutaAnterior.startsWith(`gastos/${gastoId}/`) &&
+      rutaAnterior !== rutaNueva
+    ) {
+      try {
+
+        await bucket.file(rutaAnterior).delete({
+          ignoreNotFound: true,
+        });
+
+      } catch (error) {
+
+        console.warn(
+          "No fue posible eliminar el soporte anterior:",
+          gastoId,
+          error.message
+        );
+
+      }
+    }
+
+    return {
+      adjuntado: true,
+      gastoId: gastoId,
+      soporte_nombre: nombreArchivo.trim(),
+    };
+  }
+);
+
+// ======================================================
+// CONSULTAR SOPORTE DE GASTO - MASTER Y CONTADOR
+// ======================================================
+
+exports.consultarSoporteGasto = onCall(
+  {
+    region: "us-central1",
+    memory: "256MiB",
+  },
+  async (request) => {
+
+    await verificarPermisoGastos(request);
+
+    const { gastoId } = request.data || {};
+
+    if (
+      typeof gastoId !== "string" ||
+      !/^[A-Za-z0-9]{20}$/.test(gastoId)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "El identificador del gasto no es válido."
+      );
+    }
+
+    const snapshot = await admin.firestore()
+      .collection("Gastos")
+      .doc(gastoId)
+      .get();
+
+    if (!snapshot.exists) {
+      throw new HttpsError(
+        "not-found",
+        "El gasto no existe."
+      );
+    }
+
+    const datos = snapshot.data();
+
+    const ruta = datos.soporte_ruta;
+
+    if (
+      typeof ruta !== "string" ||
+      !ruta.startsWith(`gastos/${gastoId}/`)
+    ) {
+      throw new HttpsError(
+        "not-found",
+        "El gasto no tiene un soporte disponible."
+      );
+    }
+
+    const bucket = admin.storage().bucket(
+      "apptaxi-e641d.firebasestorage.app"
+    );
+
+    const archivo = bucket.file(ruta);
+
+    try {
+
+      const [metadata] = await archivo.getMetadata();
+
+      const tamano = Number(metadata.size);
+
+      if (
+        !Number.isSafeInteger(tamano) ||
+        tamano <= 0 ||
+        tamano > 5 * 1024 * 1024
+      ) {
+        throw new HttpsError(
+          "failed-precondition",
+          "El tamaño del soporte no es válido."
+        );
+      }
+
+      const [contenido] = await archivo.download();
+
+      return {
+        nombreArchivo: datos.soporte_nombre,
+        contentType: datos.soporte_tipo,
+        archivoBase64: contenido.toString("base64"),
+      };
+
+    } catch (error) {
+
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      console.error(
+        "Error consultando soporte del gasto:",
+        gastoId,
+        error.message
+      );
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible consultar el soporte."
+      );
+    }
+  }
+);
