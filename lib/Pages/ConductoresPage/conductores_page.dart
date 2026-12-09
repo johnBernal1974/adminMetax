@@ -508,6 +508,7 @@ class _ConductoresPageState extends State<ConductoresPage> {
                             ),
 
                             _buildBotonVehiculosPendientes(),
+                            _buildBotonControlVersiones(),
 
                             const SizedBox(width: 4),
 
@@ -556,6 +557,7 @@ class _ConductoresPageState extends State<ConductoresPage> {
                         icono: Icons.folder_zip_outlined,
                       ),
                       _buildBotonVehiculosPendientes(),
+                      _buildBotonControlVersiones(),
 
                       const SizedBox(width: 4),
 
@@ -673,6 +675,394 @@ class _ConductoresPageState extends State<ConductoresPage> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const int _compilacionVigente = 65;
+  static const String _versionVigente = '1.11.0';
+
+  Widget _buildBotonControlVersiones() {
+    return ElevatedButton.icon(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.green.shade50,
+        elevation: 0,
+        side: BorderSide(
+          color: Colors.green.shade200,
+          width: 1.5,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      icon: Icon(
+        Icons.system_update,
+        color: Colors.green.shade700,
+        size: 20,
+      ),
+      label: Text(
+        'Control de versiones',
+        style: TextStyle(
+          color: Colors.green.shade700,
+          fontWeight: FontWeight.w800,
+          fontSize: 13,
+        ),
+      ),
+      onPressed: cargandoActivosLocal
+          ? null
+          : _mostrarPanelControlVersiones,
+    );
+  }
+
+  void _mostrarPanelControlVersiones() {
+    final conductores = listaConductoresActivosLocal
+        .where((d) => d.the38EstaBloqueado != true)
+        .toList();
+
+    final actualizados = conductores.where((d) {
+      final build = d.appBuildNumber;
+      return build != null &&
+          build >= _compilacionVigente;
+    }).toList();
+
+    final desactualizados = conductores.where((d) {
+      final build = d.appBuildNumber;
+      return build != null &&
+          build > 0 &&
+          build < _compilacionVigente;
+    }).toList();
+
+    final sinRegistro = conductores.where((d) {
+      final build = d.appBuildNumber;
+      return build == null || build <= 0;
+    }).toList();
+
+    final total = conductores.length;
+
+    final avance = total == 0
+        ? 0.0
+        : actualizados.length / total;
+
+    String filtro = 'actualizados';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final ancho = MediaQuery.of(sheetContext).size.width;
+
+        return StatefulBuilder(
+          builder: (context, setPanelState) {
+            final List<Driver> listado;
+
+            switch (filtro) {
+              case 'desactualizados':
+                listado = desactualizados;
+                break;
+              case 'sinRegistro':
+                listado = sinRegistro;
+                break;
+              default:
+                listado = actualizados;
+            }
+
+            listado.sort((a, b) {
+              final nombreA =
+                  '${a.the01Nombres ?? ''} '
+                  '${a.the02Apellidos ?? ''}';
+
+              final nombreB =
+                  '${b.the01Nombres ?? ''} '
+                  '${b.the02Apellidos ?? ''}';
+
+              return nombreA.toLowerCase()
+                  .compareTo(nombreB.toLowerCase());
+            });
+
+            return Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: ancho < 500 ? ancho : 500,
+                height: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(24),
+                    bottomLeft: Radius.circular(24),
+                  ),
+                ),
+                child: SafeArea(
+                  child: Column(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.system_update,
+                            color: Colors.green.shade700,
+                            size: 26,
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Control de versiones',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                            },
+                          ),
+                        ],
+                      ),
+
+                      const Divider(height: 25),
+
+                      Text(
+                        'Versión vigente: '
+                            '$_versionVigente '
+                            '($_compilacionVigente)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      Row(
+                        children: [
+                          _tarjetaResumenVersion(
+                            'Activados',
+                            total.toString(),
+                            Colors.blue,
+                          ),
+                          const SizedBox(width: 10),
+                          _tarjetaResumenVersion(
+                            'Actualizados',
+                            actualizados.length.toString(),
+                            Colors.green,
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Row(
+                        children: [
+                          _tarjetaResumenVersion(
+                            'Desactualizados',
+                            desactualizados.length.toString(),
+                            Colors.red,
+                          ),
+                          const SizedBox(width: 10),
+                          _tarjetaResumenVersion(
+                            'Sin registro',
+                            sinRegistro.length.toString(),
+                            Colors.grey,
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      Text(
+                        'Avance de actualización: '
+                            '${(avance * 100).toStringAsFixed(2)}%',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      LinearProgressIndicator(
+                        value: avance,
+                        minHeight: 10,
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor:
+                        const AlwaysStoppedAnimation<Color>(
+                          Colors.green,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+
+                      const Divider(height: 30),
+
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Actualizados'),
+                            selected: filtro == 'actualizados',
+                            onSelected: (_) {
+                              setPanelState(() {
+                                filtro = 'actualizados';
+                              });
+                            },
+                          ),
+                          ChoiceChip(
+                            label: const Text('Desactualizados'),
+                            selected: filtro == 'desactualizados',
+                            onSelected: (_) {
+                              setPanelState(() {
+                                filtro = 'desactualizados';
+                              });
+                            },
+                          ),
+                          ChoiceChip(
+                            label: const Text('Sin registro'),
+                            selected: filtro == 'sinRegistro',
+                            onSelected: (_) {
+                              setPanelState(() {
+                                filtro = 'sinRegistro';
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      Text(
+                        'Conductores: ${listado.length}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Expanded(
+                        child: listado.isEmpty
+                            ? const Center(
+                          child: Text(
+                            'No hay conductores '
+                                'en esta categoría.',
+                          ),
+                        )
+                            : ListView.builder(
+                          itemCount: listado.length,
+                          itemBuilder: (context, index) {
+                            final conductor = listado[index];
+
+                            final nombre =
+                            '${conductor.the01Nombres ?? ''} '
+                                '${conductor.the02Apellidos ?? ''}'
+                                .trim();
+
+                            final build =
+                                conductor.appBuildNumber;
+
+                            final version =
+                                conductor.appVersion;
+
+                            final Color color;
+                            final IconData icono;
+
+                            if (filtro == 'actualizados') {
+                              color = Colors.green;
+                              icono = Icons.check_circle;
+                            } else if (
+                            filtro == 'desactualizados') {
+                              color = Colors.red;
+                              icono = Icons.system_update;
+                            } else {
+                              color = Colors.grey;
+                              icono = Icons.help_outline;
+                            }
+
+                            return Card(
+                              elevation: 0,
+                              color: Colors.grey.shade50,
+                              margin: const EdgeInsets.only(
+                                bottom: 8,
+                              ),
+                              child: ListTile(
+                                leading: Icon(
+                                  icono,
+                                  color: color,
+                                ),
+                                title: Text(
+                                  nombre.trim().isEmpty
+                                      ? 'Sin nombre'
+                                      : nombre.trim(),
+                                  style: const TextStyle(
+                                    fontWeight:
+                                    FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  build == null || build <= 0
+                                      ? 'Sin registro de versión'
+                                      : 'Versión: '
+                                      '${version ?? "Sin información"} '
+                                      '($build)',
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _tarjetaResumenVersion(
+      String titulo,
+      String valor,
+      Color color,
+      ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: color.withOpacity(0.20),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              valor,
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
