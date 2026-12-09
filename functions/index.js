@@ -521,8 +521,16 @@ exports.registrarPagoManualSuscripcion = onCall(
       referenciaComprobante,
       valorPagado,
       fechaPago,
+      planId = "mensual",
       soloConsultar = false,
     } = request.data || {};
+
+    if (!["semanal", "quincenal", "mensual"].includes(planId)) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Plan de suscripción inválido."
+      );
+    }
 
     if (
       typeof conductorId !== "string" ||
@@ -636,6 +644,7 @@ exports.registrarPagoManualSuscripcion = onCall(
           if (
             anterior.estado === "aplicado" &&
             anterior.conductor_id === conductorId &&
+            anterior.tipo === planId &&
             anterior.valor_pagado === valorPagado &&
             anterior.pagado_en?.toMillis() ===
               fechaRealPago.getTime()
@@ -674,8 +683,7 @@ exports.registrarPagoManualSuscripcion = onCall(
           );
         }
 
-        const suscripcion = conductor.suscripcion || {};
-        const promo = config.promocion_lanzamiento;
+       const suscripcion = conductor.suscripcion || {};
 
         // No aplicar pagos anteriores a otro pago ya registrado.
         if (suscripcion.ultimo_pago_id) {
@@ -707,68 +715,49 @@ exports.registrarPagoManualSuscripcion = onCall(
           }
         }
 
-        // Determinar modalidad según la fecha real del pago.
-        const esPromocion =
-          !!promo &&
-          fechaRealPago >= promo.desde.toDate() &&
-          fechaRealPago < promo.hasta.toDate();
+        // Obtener el plan seleccionado.
+        const plan = config.planes?.[planId];
 
-        let valorSuscripcion;
-        let vigenteHastaPromocion = null;
+        if (!plan || plan.habilitado !== true) {
+          throw new HttpsError(
+            "failed-precondition",
+            "El plan de suscripción no está disponible."
+          );
+        }
 
-        const diasServicio = config.duracion_dias;
+        const diasServicio = plan.duracion_dias;
 
-        if (esPromocion) {
+        // Determinar la tarifa según la fecha real del pago.
+        const tarifas = (plan.tarifas || [])
+          .filter(t => t.desde.toDate() <= fechaRealPago)
+          .sort((a, b) =>
+            b.desde.toMillis() - a.desde.toMillis()
+          );
+
+        if (tarifas.length === 0) {
+          throw new HttpsError(
+            "failed-precondition",
+            "No existe una tarifa para la fecha del pago."
+          );
+        }
+
+        const valorSuscripcion = tarifas[0].valor;
+
+        if (suscripcion.vigente_hasta) {
+          const hasta = suscripcion.vigente_hasta.toDate();
+
+          const diasRestantes =
+            diaColombia(hasta) -
+            diaColombia(fechaRealPago);
 
           if (
-            promo.habilitada !== true ||
-            suscripcion.promocion_utilizada === true ||
-            fechaRealPago >= promo.vigente_hasta.toDate()
+            hasta > fechaRealPago &&
+            diasRestantes > config.dias_anticipacion_renovacion
           ) {
             throw new HttpsError(
               "failed-precondition",
-              "Promoción no disponible."
+              "El conductor todavía no podía renovar."
             );
-          }
-
-          valorSuscripcion = promo.valor;
-          vigenteHastaPromocion = promo.vigente_hasta;
-
-        } else {
-
-          const tarifas = (config.tarifas || [])
-            .filter(t => t.desde.toDate() <= fechaRealPago)
-            .sort((a, b) =>
-              b.desde.toMillis() - a.desde.toMillis()
-            );
-
-          if (tarifas.length === 0) {
-            throw new HttpsError(
-              "failed-precondition",
-              "No existe una tarifa para la fecha del pago."
-            );
-          }
-
-          valorSuscripcion = tarifas[0].valor;
-
-          if (suscripcion.vigente_hasta) {
-
-            const hasta = suscripcion.vigente_hasta.toDate();
-
-            const diasRestantes =
-              diaColombia(hasta) -
-              diaColombia(fechaRealPago);
-
-            if (
-              hasta > fechaRealPago &&
-              diasRestantes >
-                config.dias_anticipacion_renovacion
-            ) {
-              throw new HttpsError(
-                "failed-precondition",
-                "El conductor todavía no podía renovar."
-              );
-            }
           }
         }
 
@@ -810,7 +799,8 @@ exports.registrarPagoManualSuscripcion = onCall(
           if (soloConsultar) {
             return {
               disponible: valorPendiente > 0,
-              tipo: esPromocion ? "promocion" : "mensual",
+              tipo: planId,
+              diasServicio,
               valorSuscripcion,
               creditoDisponible,
               creditoAplicado,
@@ -835,25 +825,15 @@ exports.registrarPagoManualSuscripcion = onCall(
           diaColombia(fechaRealPago) * DIA_MS +
           COLOMBIA_MS;
 
-        let inicio = inicioDiaPago;
-        let fin;
+        const vencimientoActual =
+          suscripcion.vigente_hasta?.toMillis() ?? 0;
 
-        if (esPromocion) {
+        const inicio = Math.max(
+          inicioDiaPago,
+          vencimientoActual
+        );
 
-          fin = vigenteHastaPromocion.toMillis();
-
-        } else {
-
-          const vencimientoActual =
-            suscripcion.vigente_hasta?.toMillis() ?? 0;
-
-          inicio = Math.max(
-            inicioDiaPago,
-            vencimientoActual
-          );
-
-          fin = inicio + diasServicio * DIA_MS;
-        }
+        const fin = inicio + diasServicio * DIA_MS;
 
         if (
           fin <= inicio ||
@@ -874,7 +854,6 @@ exports.registrarPagoManualSuscripcion = onCall(
         };
 
         const conservarInicio =
-          !esPromocion &&
           suscripcion.vigente_desde &&
           suscripcion.vigente_hasta &&
           suscripcion.vigente_hasta.toMillis() >
@@ -920,12 +899,10 @@ exports.registrarPagoManualSuscripcion = onCall(
 
           vigente_hasta: vigencia.vigente_hasta,
 
-          tipo_vigencia:
-            esPromocion ? "promocion" : "mensual",
+         tipo_vigencia: planId,
 
-          promocion_utilizada:
-            esPromocion ||
-            suscripcion.promocion_utilizada === true,
+         promocion_utilizada:
+           suscripcion.promocion_utilizada === true,
 
           ultimo_pago_id: referencia,
 
@@ -960,7 +937,7 @@ exports.registrarPagoManualSuscripcion = onCall(
 
           referencia,
 
-          tipo: esPromocion ? "promocion" : "mensual",
+          tipo: planId,
 
           valor_suscripcion: valorSuscripcion,
 
@@ -972,14 +949,11 @@ exports.registrarPagoManualSuscripcion = onCall(
 
           valor_pagado: valorPagado,
 
-          dias_servicio:
-            esPromocion ? null : diasServicio,
+          dias_servicio: diasServicio,
 
-          vigente_hasta_promocion:
-            vigenteHastaPromocion,
+          vigente_hasta_promocion: null,
 
-          limite_pago_promocion:
-            esPromocion ? promo.hasta : null,
+          limite_pago_promocion: null,
 
           estado: "aplicado",
 

@@ -108,10 +108,16 @@ class _SuscripcionesAdminPageState
 
   String _tipo(dynamic valor) {
     switch (valor) {
-      case 'promocion':
-        return 'Promoción';
+      case 'semanal':
+        return 'Semanal';
+      case 'quincenal':
+        return 'Quincenal';
       case 'mensual':
         return 'Mensual';
+      case 'promocion':
+        return 'Promoción';
+      case 'cortesia':
+        return 'Cortesía';
       default:
         return valor?.toString() ?? 'No disponible';
     }

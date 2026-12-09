@@ -2782,6 +2782,8 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
     final comprobanteController = TextEditingController();
 
     String medioPago = 'nequi';
+    String planId = 'mensual';
+    int diasServicio = 0;
 
     final ahora = DateTime.now().toUtc().subtract(
       const Duration(hours: 5),
@@ -2832,6 +2834,7 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
             .call({
           'conductorId': driver.id,
           'fechaPago': fechaRealPago.toIso8601String(),
+          'planId': planId,
           'soloConsultar': true,
         });
 
@@ -2851,9 +2854,16 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
         valorAPagar =
             (datos['valorAPagar'] as num).toInt();
 
-        tipoSuscripcion = datos['tipo'] == 'promocion'
-            ? 'Promoción'
-            : 'Mensual';
+        diasServicio = (datos['diasServicio'] as num).toInt();
+
+        const nombresPlanes = {
+          'semanal': 'Semanal',
+          'quincenal': 'Quincenal',
+          'mensual': 'Mensual',
+        };
+
+        tipoSuscripcion =
+            nombresPlanes[datos['tipo']] ?? 'Desconocido';
 
         errorConsulta = datos['mensaje'] as String?;
 
@@ -2912,6 +2922,47 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
 
                             const Divider(height: 24),
 
+                            DropdownButtonFormField<String>(
+                              value: planId,
+                              decoration: const InputDecoration(
+                                labelText: 'Plan de suscripción',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'semanal',
+                                  child: Text('Semanal'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'quincenal',
+                                  child: Text('Quincenal'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'mensual',
+                                  child: Text('Mensual'),
+                                ),
+                              ],
+                              onChanged: registrando || consultando
+                                  ? null
+                                  : (valor) async {
+                                if (valor == null || valor == planId) return;
+
+                                setDialogState(() {
+                                  planId = valor;
+                                  consultando = true;
+                                  mensajeError = null;
+                                });
+
+                                await consultarPago();
+
+                                if (!context.mounted) return;
+
+                                setDialogState(() {});
+                              },
+                            ),
+
+                            const SizedBox(height: 16),
+
                             if (consultando)
                               const Center(
                                 child: CircularProgressIndicator(),
@@ -2928,6 +2979,11 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                                 _buildInfoRowHorizontal(
                                   'Tipo de suscripción',
                                   tipoSuscripcion,
+                                ),
+
+                                _buildInfoRowHorizontal(
+                                  'Duración',
+                                  '$diasServicio días',
                                 ),
 
                                 _buildInfoRowHorizontal(
@@ -3194,6 +3250,7 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
                           )
                               .call({
                             'conductorId': driver.id,
+                            'planId': planId,
                             'medioPago': medioPago,
                             'referenciaComprobante':
                             comprobanteController.text.trim(),
