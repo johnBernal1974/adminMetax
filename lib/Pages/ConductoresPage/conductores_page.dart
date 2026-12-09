@@ -683,8 +683,6 @@ class _ConductoresPageState extends State<ConductoresPage> {
     );
   }
 
-  static const int _compilacionVigente = 65;
-  static const String _versionVigente = '1.11.0';
 
   Widget _buildBotonControlVersiones() {
     return ElevatedButton.icon(
@@ -722,7 +720,51 @@ class _ConductoresPageState extends State<ConductoresPage> {
     );
   }
 
-  void _mostrarPanelControlVersiones() {
+  Future<void> _mostrarPanelControlVersiones() async {
+    late final int _compilacionVigente;
+    late final String _versionVigente;
+
+    try {
+      final documento = await FirebaseFirestore.instance
+          .collection('Prices')
+          .doc('version_conductor')
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 8));
+
+      final datos = documento.data();
+
+      final compilacion = datos?['compilacion'];
+      final version = datos?['version'];
+
+      if (compilacion is! int ||
+          compilacion <= 0 ||
+          version is! String ||
+          version.trim().isEmpty) {
+        throw StateError(
+          'Configuración de versión inválida',
+        );
+      }
+
+      _compilacionVigente = compilacion;
+      _versionVigente = version.trim();
+
+    } catch (e) {
+      debugPrint('Error consultando versión vigente: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No fue posible consultar la versión vigente.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    if (!mounted) return;
     final conductores = listaConductoresActivosLocal
         .where((d) => d.the38EstaBloqueado != true)
         .toList();
