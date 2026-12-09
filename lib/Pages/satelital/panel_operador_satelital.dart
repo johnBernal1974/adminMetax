@@ -2538,6 +2538,36 @@ class _ServicioEnVivoCard extends StatefulWidget {
 class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
   Stream<DocumentSnapshot>? _travelStream;
 
+  String _idDriverNumeroViajes = '';
+  Future<int?>? _numeroViajesFuture;
+
+  Future<int?> _consultarNumeroViajes(String idDriver) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('Drivers')
+          .doc(idDriver)
+          .get();
+
+      final numero = doc.data()?['30_Numero_viajes'];
+
+      return numero is int ? numero : null;
+    } catch (e) {
+      debugPrint('[RADIO] Error consultando número de viajes: $e');
+      return null;
+    }
+  }
+
+  void _prepararNumeroViajes(String idDriver) {
+    final id = idDriver.trim();
+
+    if (_idDriverNumeroViajes == id) return;
+
+    _idDriverNumeroViajes = id;
+
+    _numeroViajesFuture =
+    id.isEmpty ? null : _consultarNumeroViajes(id);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -2655,6 +2685,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
       final apellidos = (data['02_Apellidos'] ?? '').toString().trim();
 
       final celular = (data['07_Celular'] ?? '').toString().trim();
+      final numeroViajes =
+      (data['30_Numero_viajes'] ?? 'No registrado').toString();
 
       final imageUrl = (data['image'] ?? '').toString().trim();
 
@@ -2845,6 +2877,29 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                                   fontSize: 12,
                                   color: colores.onSurfaceVariant,
                                 ),
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.local_taxi_outlined,
+                                    size: 17,
+                                    color: Colors.green.shade600,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Viajes realizados: $numeroViajes',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.green.shade600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -3139,6 +3194,7 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                     : null;
           }
         }
+        _prepararNumeroViajes(idDriver);
 
         return _construirTarjeta(
           statusReal: statusReal,
@@ -3500,46 +3556,88 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                       children: [
                         // PLACA
                         if (placaVehiculo.isNotEmpty)
-                          Tooltip(
-                            message: 'Ver datos del conductor',
-                            child: Material(
-                              color: const Color(0xFFFFDF64),
-                              borderRadius: BorderRadius.circular(5),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(5),
-                                onTap: () {
-                                  _mostrarDatosConductor(
-                                    idDriver: idDriver,
-                                    placaVehiculo: placaVehiculo,
-                                  );
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(5),
-                                    border: Border.all(
-                                      color: const Color(
-                                        0xFFB59B35,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // NÚMERO DE VIAJES
+                              if (idDriver.trim().isNotEmpty)
+                                FutureBuilder<int?>(
+                                  key: ValueKey(idDriver),
+                                  future: _numeroViajesFuture,
+                                  builder: (context, snapshot) {
+                                    if (snapshot.connectionState !=
+                                        ConnectionState.done ||
+                                        !snapshot.hasData) {
+                                      return const SizedBox.shrink();
+                                    }
+
+                                    return Container(
+                                      margin: const EdgeInsets.only(right: 5),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 26,
+                                        minHeight: 26,
                                       ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    placaFormateada,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1,
-                                      color: Colors.black,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF333333),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        '${snapshot.data}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+
+                              // PLACA DEL VEHÍCULO
+                              Tooltip(
+                                message: 'Ver datos del conductor',
+                                child: Material(
+                                  color: const Color(0xFFFFDF64),
+                                  borderRadius: BorderRadius.circular(5),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(5),
+                                    onTap: () {
+                                      _mostrarDatosConductor(
+                                        idDriver: idDriver,
+                                        placaVehiculo: placaVehiculo,
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(
+                                          color: const Color(0xFFB59B35),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        placaFormateada,
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 1,
+                                          color: Colors.black,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-
                         // TIEMPO REPORTADO
                         if (mostrarTiempo)
                           Container(
