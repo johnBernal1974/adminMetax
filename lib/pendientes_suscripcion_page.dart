@@ -323,7 +323,10 @@ class _PendientesSuscripcionPageState
                             ),
                             DataColumn(
                               label: Text(
-                                'Celular',
+                                'Celular', style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18
+                              ),
                               ),
                             ),
                             DataColumn(
