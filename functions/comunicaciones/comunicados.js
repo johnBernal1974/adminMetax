@@ -396,7 +396,8 @@ async function guardarComunicadoIndividual(
 
 async function enviarNotificacionComunicado(
   comunicadoId,
-  destinatario
+  destinatario,
+  contenido
 ) {
   if (!destinatario.token) {
     console.info(
@@ -414,10 +415,10 @@ async function enviarNotificacionComunicado(
   const mensaje = {
     token: destinatario.token,
 
-    notification: {
-      title: "Meta X",
-      body: "Tienes un nuevo comunicado.",
-    },
+   notification: {
+     title: contenido.titulo,
+     body: contenido.mensaje_corto,
+   },
 
     data: {
       tipo: "comunicado",
@@ -425,11 +426,11 @@ async function enviarNotificacionComunicado(
     },
 
     android: {
-      priority: "normal",
+      priority: "high",
       ttl: 24 * 60 * 60 * 1000,
 
       notification: {
-        channelId: "metax_comunicados_v1",
+        channelId: "metax_comunicados_v2",
         sound: "default",
         clickAction: "FLUTTER_NOTIFICATION_CLICK",
       },
@@ -666,11 +667,12 @@ exports.enviarComunicado = onCall(
       }
 
       // Enviar la notificación.
-      const resultado =
-        await enviarNotificacionComunicado(
-          registro.comunicadoId,
-          destinatario
-        );
+     const resultado =
+       await enviarNotificacionComunicado(
+         registro.comunicadoId,
+         destinatario,
+         contenido
+       );
 
       // Registrar el resultado.
       await registrarResultadoComunicado(

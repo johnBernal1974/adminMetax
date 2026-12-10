@@ -128,8 +128,28 @@ function messagingSimulado() {
       );
 
       assert.equal(
+        mensaje.notification.title,
+        "Comunicado de prueba"
+      );
+
+      assert.equal(
         mensaje.notification.body,
-        "Tienes un nuevo comunicado."
+        "Información importante"
+      );
+
+      assert.equal(
+        mensaje.android.priority,
+        "high"
+      );
+
+      assert.equal(
+        mensaje.android.notification.channelId,
+        "metax_comunicados_v2"
+      );
+
+      assert.deepEqual(
+        Object.keys(mensaje.data).sort(),
+        ["comunicado_id", "tipo"]
       );
 
       if (errorFCM) {

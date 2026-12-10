@@ -231,9 +231,14 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.notifications),
-                      title: const Text('Meta X'),
-                      subtitle: const Text(
-                        'Tienes un nuevo comunicado.',
+                      title: Text(
+                        _tituloController.text.trim(),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _mensajeController.text.trim(),
                       ),
                     ),
                   ),
