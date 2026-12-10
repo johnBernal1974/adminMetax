@@ -256,6 +256,32 @@ class _MainLayoutState
                 ),
               ),
 
+            /// 📞 CONDUCTORES PENDIENTES DE SUSCRIPCIÓN
+            if (role == 'Master' ||
+                role == 'operadorFull' ||
+                role == 'operador1')
+              Padding(
+                padding: EdgeInsets.only(
+                  right: isMobile ? 4 : 12,
+                ),
+                child: Tooltip(
+                  message: 'Conductores pendientes de suscripción',
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.phone_in_talk,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                    onPressed: () {
+                      Navigator.pushNamed(
+                        context,
+                        'pendientes_suscripcion_page',
+                      );
+                    },
+                  ),
+                ),
+              ),
+
           /// 🔥 OPERADOR
           Consumer<OperadorProvider>(
 
