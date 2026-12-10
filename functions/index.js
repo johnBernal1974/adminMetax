@@ -1965,3 +1965,10 @@ exports.consultarSoporteGasto = onCall(
     }
   }
 );
+
+// ======================================================
+// SISTEMA DE COMUNICACIONES META X
+// ======================================================
+
+exports.enviarComunicado =
+  require("./comunicaciones/comunicados").enviarComunicado;
