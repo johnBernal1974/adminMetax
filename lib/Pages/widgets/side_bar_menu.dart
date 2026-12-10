@@ -136,6 +136,12 @@ class _SideBarState extends State<SideBar> {
                   icon: Icons.message,
                   press: () => _go('whatsapp_metax_page'),
                 ),
+              if (active && _canSee(role, 'comunicaciones_page'))
+                DrawerListTitle(
+                  title: "Comunicaciones",
+                  icon: Icons.campaign_outlined,
+                  press: () => _go('comunicaciones_page'),
+                ),
 
               if (_canSee(role, 'recarga_info_page'))
                 DrawerListTitle(

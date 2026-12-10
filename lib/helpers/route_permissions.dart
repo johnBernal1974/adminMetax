@@ -32,6 +32,13 @@ class RoutePermissions {
     'estado_suscripciones_page': {'operadorFull', 'contador'},
     'gastos_page': {'contador'},
 
+// Comunicaciones Meta X
+    'comunicaciones_page': {
+      'operadorFull',
+      'operador1',
+      'operador2',
+    },
+
     /// 🔥 portería
     'registro_porteria_page': {'operadorFull', 'operador_bases'},
     'porterias_page': {'operadorFull', 'operador_bases'},
