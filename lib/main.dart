@@ -48,6 +48,7 @@ import 'Pages/Comunicaciones/comunicaciones_page.dart';
 
 // ✅ IMPORTA el guard (debes crear este archivo)
 import 'helpers/admin_guard.dart';
+import 'package:metax_administrador/pendientes_suscripcion_page.dart';
 
 
 void main() async {
@@ -169,6 +170,7 @@ class MyApp extends StatelessWidget {
           if (name == 'suscripciones_admin_page') return _guardedRoute(const SuscripcionesAdminPage(), settings);
           if (name == 'gastos_page') return _guardedRoute(const GastosPage(), settings);
           if (name == 'comunicaciones_page') return _guardedRoute(const ComunicacionesPage(), settings);
+          if (name == 'pendientes_suscripcion_page') return _guardedRoute(const PendientesSuscripcionPage(), settings);
           if (name == 'estado_suscripciones_page') return _guardedRoute(const EstadoSuscripcionesPage(), settings);
           if (name == 'historial_viajes_page') return _guardedRoute(const TravelHistoryPage(), settings);
           if (name == 'map_drivers_admin_page') return _guardedRoute(const AdminDriversMapPage(), settings);

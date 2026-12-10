@@ -39,6 +39,12 @@ class RoutePermissions {
       'operador2',
     },
 
+    // Conductores pendientes de suscripción
+    'pendientes_suscripcion_page': {
+      'operadorFull',
+      'operador1',
+    },
+
     /// 🔥 portería
     'registro_porteria_page': {'operadorFull', 'operador_bases'},
     'porterias_page': {'operadorFull', 'operador_bases'},
