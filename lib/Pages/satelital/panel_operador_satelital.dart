@@ -1204,7 +1204,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                                 'color': Colors.lightBlue.shade700,
                               },
                               'Con Cables de inicio': {
-                                'titulo': 'Cables',
+                                'titulo': 'Cables de inicio',
                                 'icono': Icons.electrical_services,
                                 'color': Colors.red.shade700,
                               },
@@ -1223,6 +1223,11 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                                 'icono': Icons.monetization_on_outlined,
                                 'color': Colors.green.shade700,
                               },
+                                  'Servicio Administrativo. Sin recargos': {
+                                    'titulo': 'Servicio administrativo',
+                                    'icono': Icons.admin_panel_settings_outlined,
+                                    'color': Colors.green.shade700,
+                                  },
                             };
 
                             final int columnas = constraints.maxWidth >= 390
