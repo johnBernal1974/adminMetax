@@ -714,3 +714,170 @@ exports.enviarComunicado = onCall(
     }
   }
 );
+
+// ======================================================
+// CONSULTAR COMUNICADO ASIGNADO AL CONDUCTOR
+// ======================================================
+
+exports.obtenerComunicadoConductor = onCall(
+  {
+    region: "us-central1",
+  },
+
+  async (request) => {
+    try {
+      // 1. Verificar autenticación.
+      if (!request.auth) {
+        throw new HttpsError(
+          "unauthenticated",
+          "Debes iniciar sesión."
+        );
+      }
+
+      // La identidad se obtiene exclusivamente de Firebase Auth.
+      const conductorId = request.auth.uid;
+
+      const comunicadoId =
+        request.data?.comunicado_id;
+
+      // 2. Validar identificador del comunicado.
+      if (
+        typeof comunicadoId !== "string" ||
+        !/^[a-f0-9]{64}$/.test(comunicadoId)
+      ) {
+        throw new HttpsError(
+          "invalid-argument",
+          "El identificador del comunicado no es válido."
+        );
+      }
+
+      console.info(
+        "[COMUNICADOS][CONSULTA] Consulta iniciada"
+      );
+
+      const db = admin.firestore();
+
+      // 3. Verificar estado del conductor.
+      const conductorSnap = await db
+        .collection("Drivers")
+        .doc(conductorId)
+        .get();
+
+      if (
+        !conductorSnap.exists ||
+        conductorSnap.data().Verificacion_Status !== "activado"
+      ) {
+        throw new HttpsError(
+          "permission-denied",
+          "No tienes autorización para consultar comunicados."
+        );
+      }
+
+      if (
+        conductorSnap.data()["38_Esta_bloqueado"] === true
+      ) {
+        throw new HttpsError(
+          "permission-denied",
+          "No tienes autorización para consultar comunicados."
+        );
+      }
+
+      // 4. Verificar asignación al conductor autenticado.
+      const destinatarioSnap = await db
+        .collection("comunicados_destinatarios")
+        .doc(`${comunicadoId}_${conductorId}`)
+        .get();
+
+      if (!destinatarioSnap.exists) {
+        throw new HttpsError(
+          "not-found",
+          "El comunicado no está disponible."
+        );
+      }
+
+      const destinatario = destinatarioSnap.data();
+
+      if (
+        destinatario.conductor_id !== conductorId ||
+        destinatario.comunicado_id !== comunicadoId
+      ) {
+        throw new HttpsError(
+          "not-found",
+          "El comunicado no está disponible."
+        );
+      }
+
+      // 5. Consultar contenido autorizado.
+      const comunicadoSnap = await db
+        .collection("comunicados")
+        .doc(comunicadoId)
+        .get();
+
+      if (!comunicadoSnap.exists) {
+        throw new HttpsError(
+          "not-found",
+          "El comunicado no está disponible."
+        );
+      }
+
+      const comunicado = comunicadoSnap.data();
+
+      // Validación adicional para comunicados individuales.
+      if (
+        comunicado.tipo_envio === "individual" &&
+        comunicado.conductor_id !== conductorId
+      ) {
+        throw new HttpsError(
+          "not-found",
+          "El comunicado no está disponible."
+        );
+      }
+
+      console.info(
+        "[COMUNICADOS][CONSULTA] Consulta autorizada"
+      );
+
+      // 6. Entregar exclusivamente los campos necesarios.
+      return {
+        comunicado_id: comunicadoId,
+        titulo: comunicado.titulo,
+        mensaje_corto: comunicado.mensaje_corto,
+        contenido: comunicado.contenido,
+        imagen_url: comunicado.imagen_url ?? null,
+        accion: comunicado.accion ?? "ninguna",
+
+        creado_en:
+          comunicado.creado_en?.toMillis() ?? null,
+
+        leido: destinatario.leido === true,
+
+        leido_en:
+          destinatario.leido_en?.toMillis() ?? null,
+      };
+
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        console.warn(
+          "[COMUNICADOS][CONSULTA] Consulta rechazada",
+          {
+            codigo: error.code,
+          }
+        );
+
+        throw error;
+      }
+
+      console.error(
+        "[COMUNICADOS][CONSULTA] Error de consulta",
+        {
+          codigo: error.code || "desconocido",
+        }
+      );
+
+      throw new HttpsError(
+        "internal",
+        "No se pudo consultar el comunicado."
+      );
+    }
+  }
+);

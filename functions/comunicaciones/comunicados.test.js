@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const admin = require("firebase-admin");
+const { Timestamp } = require("firebase-admin/firestore");
 
 // ======================================================
 // SIMULACIÓN DE FIRESTORE Y FCM
@@ -112,7 +113,7 @@ function firestoreSimulado() {
 
 firestoreSimulado.FieldValue = {
   serverTimestamp() {
-    return new Date();
+    return Timestamp.now();
   },
 };
 
@@ -154,6 +155,7 @@ Object.defineProperty(admin, "messaging", {
 
 const {
   enviarComunicado,
+  obtenerComunicadoConductor,
 } = require("./comunicados");
 
 // ======================================================
@@ -569,4 +571,375 @@ test("24 - No reenviar comunicado con resultado pendiente", async () => {
   assert.equal(segundo.estado, "pendiente");
   assert.equal(contarComunicados(), 1);
   assert.equal(enviosFCM, 1);
+});
+
+// ======================================================
+// PRUEBAS DE CONSULTA DE COMUNICADOS DEL CONDUCTOR
+// ======================================================
+
+function crearSolicitudConsulta(
+  comunicadoId,
+  conductorId = "conductor-prueba"
+) {
+  return {
+    auth: {
+      uid: conductorId,
+    },
+    data: {
+      comunicado_id: comunicadoId,
+    },
+  };
+}
+
+async function prepararComunicadoConsulta(
+  cambiosConductor = {}
+) {
+  prepararEntorno();
+
+  documentos.set("Drivers/conductor-prueba", {
+    ...documentos.get("Drivers/conductor-prueba"),
+    ...cambiosConductor,
+  });
+
+  const resultado = await ejecutar();
+
+  return resultado.comunicadoId;
+}
+
+async function consultarComunicado(
+  comunicadoId,
+  conductorId = "conductor-prueba"
+) {
+  return obtenerComunicadoConductor.run(
+    crearSolicitudConsulta(
+      comunicadoId,
+      conductorId
+    )
+  );
+}
+
+// 25 - Autenticación obligatoria.
+
+test("25 - Rechazar consulta sin autenticación", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await assert.rejects(
+    obtenerComunicadoConductor.run({
+      data: {
+        comunicado_id: id,
+      },
+    }),
+    { code: "unauthenticated" }
+  );
+});
+
+// 26 - Identificadores inválidos.
+
+test("26 - Rechazar identificadores inválidos", async () => {
+  prepararEntorno();
+
+  const identificadores = [
+    null,
+    undefined,
+    "",
+    "incorrecto",
+    "../comunicado",
+    123,
+    "a".repeat(63),
+    "a".repeat(65),
+    "z".repeat(64),
+  ];
+
+  for (const id of identificadores) {
+    await assert.rejects(
+      consultarComunicado(id),
+      { code: "invalid-argument" }
+    );
+  }
+});
+
+// 27 - Conductor inexistente.
+
+test("27 - Rechazar consulta de conductor inexistente", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await assert.rejects(
+    consultarComunicado(id, "no-existe"),
+    { code: "permission-denied" }
+  );
+});
+
+// 28 - Conductor no activado.
+
+test("28 - Rechazar conductor no activado", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.set("Drivers/conductor-prueba", {
+    Verificacion_Status: "registrado",
+  });
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "permission-denied" }
+  );
+});
+
+// 29 - Conductor bloqueado.
+
+test("29 - Rechazar conductor bloqueado", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.set("Drivers/conductor-prueba", {
+    Verificacion_Status: "activado",
+    "38_Esta_bloqueado": true,
+  });
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "permission-denied" }
+  );
+});
+
+// 30 - Comunicado sin asignación.
+
+test("30 - Rechazar comunicado sin asignación", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.delete(
+    `comunicados_destinatarios/${id}_conductor-prueba`
+  );
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "not-found" }
+  );
+});
+
+// 31 - Comunicado de otro conductor.
+
+test("31 - Impedir acceso al comunicado de otro conductor", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.set("Drivers/otro-conductor", {
+    Verificacion_Status: "activado",
+  });
+
+  await assert.rejects(
+    obtenerComunicadoConductor.run({
+      auth: {
+        uid: "otro-conductor",
+      },
+      data: {
+        comunicado_id: id,
+
+        // Intento de suplantar al destinatario.
+        conductor_id: "conductor-prueba",
+      },
+    }),
+    { code: "not-found" }
+  );
+});
+
+// 32 - Comunicado inexistente.
+
+test("32 - Rechazar comunicado inexistente", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.delete(`comunicados/${id}`);
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "not-found" }
+  );
+});
+
+// 33 - Asignaciones inconsistentes.
+
+test("33 - Rechazar asignaciones inconsistentes", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const ruta =
+    `comunicados_destinatarios/${id}_conductor-prueba`;
+
+  const original = {
+    ...documentos.get(ruta),
+  };
+
+  // Destinatario incorrecto.
+  documentos.set(ruta, {
+    ...original,
+    conductor_id: "otro-conductor",
+  });
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "not-found" }
+  );
+
+  // Identificador incorrecto.
+  documentos.set(ruta, {
+    ...original,
+    comunicado_id: "b".repeat(64),
+  });
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "not-found" }
+  );
+
+  // Restaurar destinatario.
+  documentos.set(ruta, original);
+
+  // Comunicado individual inconsistente.
+  const rutaComunicado = `comunicados/${id}`;
+
+  documentos.set(rutaComunicado, {
+    ...documentos.get(rutaComunicado),
+    conductor_id: "otro-conductor",
+  });
+
+  await assert.rejects(
+    consultarComunicado(id),
+    { code: "not-found" }
+  );
+});
+
+// 34 - Consulta autorizada.
+
+test("34 - Permitir consulta del comunicado propio", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const resultado = await consultarComunicado(id);
+
+  assert.equal(resultado.comunicado_id, id);
+
+  assert.equal(
+    resultado.titulo,
+    "Comunicado de prueba"
+  );
+
+  assert.equal(
+    resultado.mensaje_corto,
+    "Información importante"
+  );
+
+  assert.equal(
+    resultado.contenido,
+    "Contenido completo de prueba."
+  );
+
+  assert.equal(resultado.accion, "ninguna");
+  assert.equal(resultado.imagen_url, null);
+  assert.equal(resultado.leido, false);
+  assert.equal(resultado.leido_en, null);
+
+  assert.equal(
+    typeof resultado.creado_en,
+    "number"
+  );
+});
+
+// 35 - Suscripción vencida.
+
+test("35 - Permitir consulta con suscripción vencida", async () => {
+  const id = await prepararComunicadoConsulta({
+    suscripcion: {
+      vigente_hasta: Timestamp.fromMillis(1000),
+    },
+  });
+
+  const resultado = await consultarComunicado(id);
+
+  assert.equal(resultado.comunicado_id, id);
+});
+
+// 36 - Sin saldo.
+
+test("36 - Permitir consulta sin información de saldo", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.set("Drivers/conductor-prueba", {
+    Verificacion_Status: "activado",
+  });
+
+  const resultado = await consultarComunicado(id);
+
+  assert.equal(resultado.comunicado_id, id);
+});
+
+// 37 - Conductor desconectado.
+
+test("37 - Permitir consulta de conductor desconectado", async () => {
+  const id = await prepararComunicadoConsulta({
+    "39_Esta_conectado": false,
+    "00_is_active": false,
+  });
+
+  const resultado = await consultarComunicado(id);
+
+  assert.equal(resultado.comunicado_id, id);
+});
+
+// 38 - Sin token FCM.
+
+test("38 - Permitir consulta sin token FCM", async () => {
+  const id = await prepararComunicadoConsulta({
+    token: null,
+  });
+
+  assert.equal(enviosFCM, 0);
+
+  const resultado = await consultarComunicado(id);
+
+  assert.equal(resultado.comunicado_id, id);
+});
+
+// 39 - Consulta sin escrituras.
+
+test("39 - Consultar sin modificar documentos ni lectura", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const estadoAnterior = JSON.stringify(
+    [...documentos.entries()]
+  );
+
+  const enviosAnteriores = enviosFCM;
+
+  const primero = await consultarComunicado(id);
+  const segundo = await consultarComunicado(id);
+
+  assert.equal(primero.leido, false);
+  assert.equal(segundo.leido, false);
+
+  assert.equal(
+    JSON.stringify([...documentos.entries()]),
+    estadoAnterior
+  );
+
+  assert.equal(enviosFCM, enviosAnteriores);
+});
+
+// 40 - Protección de información administrativa.
+
+test("40 - Entregar únicamente campos autorizados", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const resultado = await consultarComunicado(id);
+
+  const camposPermitidos = [
+    "comunicado_id",
+    "titulo",
+    "mensaje_corto",
+    "contenido",
+    "imagen_url",
+    "accion",
+    "creado_en",
+    "leido",
+    "leido_en",
+  ];
+
+  assert.deepEqual(
+    Object.keys(resultado).sort(),
+    camposPermitidos.sort()
+  );
 });

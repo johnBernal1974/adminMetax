@@ -1972,3 +1972,7 @@ exports.consultarSoporteGasto = onCall(
 
 exports.enviarComunicado =
   require("./comunicaciones/comunicados").enviarComunicado;
+
+exports.obtenerComunicadoConductor =
+  require("./comunicaciones/comunicados")
+    .obtenerComunicadoConductor;
