@@ -3289,7 +3289,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
     final bool mostrarTiempo = minutosAlOrigen != null &&
         !cancelado &&
         statusReal != 'created' &&
-        statusReal != 'enviado';
+        statusReal != 'enviado' &&
+        statusReal != 'started';
 
     final bool puedeRelanzar =
         (statusReal == 'created' || cancelado) && widget.travelId.isNotEmpty;
@@ -3497,8 +3498,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: statusColor,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
                               ),
