@@ -1976,3 +1976,27 @@ exports.enviarComunicado =
 exports.obtenerComunicadoConductor =
   require("./comunicaciones/comunicados")
     .obtenerComunicadoConductor;
+
+ // ======================================================
+ // CATEGORÍAS DE COMUNICACIONES META X
+ // ======================================================
+
+ exports.crearCategoriaComunicados =
+   require("./comunicaciones/categorias")
+     .crearCategoriaComunicados;
+
+ exports.editarCategoriaComunicados =
+   require("./comunicaciones/categorias")
+     .editarCategoriaComunicados;
+
+ exports.listarCategoriasComunicados =
+   require("./comunicaciones/categorias")
+     .listarCategoriasComunicados;
+
+ exports.cambiarEstadoCategoriaComunicados =
+   require("./comunicaciones/categorias")
+     .cambiarEstadoCategoriaComunicados;
+
+ exports.previsualizarDestinatariosComunicados =
+   require("./comunicaciones/categorias")
+     .previsualizarDestinatariosComunicados;
