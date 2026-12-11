@@ -351,16 +351,22 @@ test("09 - Operadores normales no pueden enviar masivos", async () => {
   }
 });
 
-test("10 - Envíos masivos todavía deshabilitados", async () => {
+test("10 - Rechazar envío masivo con destinatario individual", async () => {
   for (const rol of ["Master", "operadorFull"]) {
+
     prepararEntorno(rol);
 
     await assert.rejects(
-      ejecutar({ tipo_envio: "masivo" }),
-      { code: "failed-precondition" }
+      ejecutar({
+        tipo_envio: "masivo",
+        segmento: "general",
+        conductor_id: "conductor-prueba",
+      }),
+      { code: "invalid-argument" }
     );
 
     assert.equal(contarComunicados(), 0);
+    assert.equal(enviosFCM, 0);
   }
 });
 

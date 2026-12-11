@@ -7,6 +7,11 @@ const {
   HttpsError,
 } = require("firebase-functions/v2/https");
 
+const {
+  prepararComunicadoMasivo,
+  procesarComunicadoMasivo,
+} = require("./comunicados_masivos");
+
 // ======================================================
 // ROLES AUTORIZADOS PARA COMUNICACIONES
 // ======================================================
@@ -610,6 +615,7 @@ function generarIdComunicado(operadorId, operacionId) {
 exports.enviarComunicado = onCall(
   {
     region: "us-central1",
+    timeoutSeconds: 540,
   },
 
   async (request) => {
@@ -623,17 +629,122 @@ exports.enviarComunicado = onCall(
           contenido.tipo_envio
         );
 
-      if (contenido.tipo_envio !== "individual") {
-        throw new HttpsError(
-          "failed-precondition",
-          "El envío masivo aún no está habilitado."
-        );
-      }
 
       const operacionId =
         validarOperacionComunicado(
           request.data.operacion_id
         );
+
+      // ==================================================
+      // PROCESAMIENTO DE COMUNICADOS MASIVOS
+      // ==================================================
+
+      if (contenido.tipo_envio === "masivo") {
+
+        if (request.data.conductor_id != null) {
+          throw new HttpsError(
+            "invalid-argument",
+            "El envío masivo no admite un destinatario individual."
+          );
+        }
+
+        console.info(
+          "[COMUNICADOS][MASIVO] Operación solicitada",
+          {
+            rol: operador.rol,
+            segmento: request.data.segmento,
+          }
+        );
+
+        const preparacion =
+          await prepararComunicadoMasivo(
+            contenido,
+            operador,
+            operacionId,
+            request.data
+          );
+
+        // Una operación finalizada no debe volver a enviarse.
+
+        if (preparacion.estado === "procesado") {
+
+          console.info(
+            "[COMUNICADOS][MASIVO] Operación existente finalizada",
+            {
+              comunicadoId:
+                preparacion.comunicadoId,
+            }
+          );
+
+          return preparacion;
+        }
+
+        // No iniciar FCM si las asignaciones
+        // todavía no están completamente almacenadas.
+
+        if (
+          !["pendiente", "procesando"].includes(
+            preparacion.estado
+          ) ||
+          preparacion.total_asignados !==
+            preparacion.total_destinatarios
+        ) {
+
+          console.warn(
+            "[COMUNICADOS][MASIVO] Preparación pendiente",
+            {
+              comunicadoId:
+                preparacion.comunicadoId,
+              estado: preparacion.estado,
+            }
+          );
+
+          return preparacion;
+        }
+
+        const resultado =
+          await procesarComunicadoMasivo(
+            preparacion.comunicadoId
+          );
+
+        console.info(
+          "[COMUNICADOS][MASIVO] Resultado de ejecución",
+          {
+            comunicadoId:
+              resultado.comunicadoId,
+
+            estado: resultado.estado,
+
+            totalDestinatarios:
+              resultado.total_destinatarios,
+
+            enviados:
+              resultado.total_enviados_fcm,
+
+            fallidos:
+              resultado.total_fallidos,
+
+            sinToken:
+              resultado.total_sin_token,
+
+            inciertos:
+              resultado.total_inciertos,
+
+            noElegibles:
+              resultado.total_no_elegibles,
+          }
+        );
+
+        return {
+          ...resultado,
+          yaExistia: preparacion.yaExistia,
+        };
+      }
+
+      // ==================================================
+      // PROCESAMIENTO DE COMUNICADOS INDIVIDUALES
+      // ==================================================
+
 
       const destinatario =
         await obtenerDestinatarioIndividual(
@@ -822,9 +933,35 @@ exports.obtenerComunicadoConductor = onCall(
         );
       }
 
+
       const comunicado = comunicadoSnap.data();
 
+      // Verificar disponibilidad de comunicados masivos.
+      // No entregar contenido mientras las asignaciones
+      // estén incompletas.
+
+      if (comunicado.tipo_envio === "masivo") {
+
+        const disponible =
+          ["pendiente", "procesando", "procesado"]
+            .includes(comunicado.estado) &&
+          Number.isSafeInteger(
+            comunicado.total_destinatarios
+          ) &&
+          comunicado.total_destinatarios > 0 &&
+          comunicado.total_asignados ===
+            comunicado.total_destinatarios;
+
+        if (!disponible) {
+          throw new HttpsError(
+            "not-found",
+            "El comunicado no está disponible."
+          );
+        }
+      }
+
       // Validación adicional para comunicados individuales.
+
       if (
         comunicado.tipo_envio === "individual" &&
         comunicado.conductor_id !== conductorId
