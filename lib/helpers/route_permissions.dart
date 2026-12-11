@@ -36,6 +36,7 @@ class RoutePermissions {
     'pendientes_suscripcion_page': {
       'operadorFull',
       'operador1',
+      'operador2',
     },
 
     /// 🔥 portería

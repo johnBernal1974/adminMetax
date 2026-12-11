@@ -259,7 +259,8 @@ class _MainLayoutState
             /// 📞 CONDUCTORES PENDIENTES DE SUSCRIPCIÓN
             if (role == 'Master' ||
                 role == 'operadorFull' ||
-                role == 'operador1')
+                role == 'operador1' ||
+                role == 'operador2')
               Padding(
                 padding: EdgeInsets.only(
                   right: isMobile ? 4 : 12,

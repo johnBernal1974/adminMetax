@@ -303,12 +303,12 @@ class _PendientesSuscripcionPageState
                       scrollDirection:
                       Axis.horizontal,
                       child: ConstrainedBox(
-                        constraints:
-                        BoxConstraints(
-                          minWidth:
-                          constraints.maxWidth,
+                        constraints: const BoxConstraints(
+                          minWidth: 0,
                         ),
                         child: DataTable(
+                          columnSpacing: 32,
+                          horizontalMargin: 16,
                           columns: const [
                             DataColumn(
                               label: Text('N.º'),
