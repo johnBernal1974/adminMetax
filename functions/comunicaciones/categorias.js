@@ -1081,12 +1081,17 @@ async function calcularDestinatariosCategoria(categoria) {
 
       if (condicion.campo === "estado_suscripcion") {
 
-        campos.add("suscripcion.vigente_hasta");
+        campos.add("suscripcion");
 
       } else {
 
+        const campo =
+          FILTROS_AUTORIZADOS[condicion.campo].campo;
+
         campos.add(
-          FILTROS_AUTORIZADOS[condicion.campo].campo
+          campo.startsWith("suscripcion.")
+            ? "suscripcion"
+            : campo
         );
       }
     }

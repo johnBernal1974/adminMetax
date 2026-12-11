@@ -4,6 +4,9 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/main_layout.dart';
+import 'package:provider/provider.dart';
+import '../../providers/operador_provider.dart';
+import 'categorias_comunicados_page.dart';
 
 class ComunicacionesPage extends StatefulWidget {
   const ComunicacionesPage({super.key});
@@ -185,121 +188,6 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
     }
 
     return valido;
-  }
-
-  // =========================================================
-  // VISTA PREVIA
-  // =========================================================
-
-  Future<void> _mostrarVistaPrevia() async {
-    if (!_validarFormulario()) return;
-
-    final conductor = _seleccionado!.data();
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Vista previa del comunicado'),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'DESTINATARIO',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(_nombreConductor(conductor)),
-                  Text(
-                    'Placa: ${_placaConductor(conductor)}',
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'NOTIFICACIÓN EN EL CELULAR',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.notifications),
-                      title: Text(
-                        _tituloController.text.trim(),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      subtitle: Text(
-                        _mensajeController.text.trim(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'CONTENIDO DEL COMUNICADO',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _tituloController.text.trim(),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _mensajeController.text.trim(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(_contenidoController.text.trim()),
-                  if (_accion == 'adquirir_suscripcion') ...[
-                    const SizedBox(height: 20),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.amber,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'Adquirir suscripción',
-                          style: TextStyle(
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cerrar'),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   // =========================================================
@@ -641,123 +529,192 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   // INTERFAZ: FORMULARIO
   // =========================================================
 
-  Widget _construirFormulario() {
-    return Form(
-      key: _formKey,
+  Widget _panelComunicaciones({
+    required IconData icono,
+    required String titulo,
+    String? descripcion,
+    required Widget contenido,
+  }) {
+    final tema = Theme.of(context);
+    final colores = tema.colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tema.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: tema.dividerColor.withOpacity(0.25),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Nuevo comunicado',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icono,
+                  color: Colors.amber.shade800,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titulo,
+                      style: tema.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (descripcion != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        descripcion,
+                        style: tema.textTheme.bodySmall?.copyWith(
+                          color: colores.onSurface.withOpacity(0.65),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          contenido,
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _decoracionCampo({
+    required String titulo,
+    String? ayuda,
+    IconData? icono,
+  }) {
+    return InputDecoration(
+      labelText: titulo,
+      hintText: ayuda,
+      prefixIcon: icono == null ? null : Icon(icono),
+      alignLabelWithHint: true,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 16,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+    );
+  }
+
+  Widget _panelDestinatarios() {
+    return _panelComunicaciones(
+      icono: Icons.people_outline,
+      titulo: 'Destinatarios',
+      descripcion: 'Selecciona quién recibirá el comunicado.',
+      contenido: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
             ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Envía información directamente a los conductores.',
-            style: TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 24),
-
-          // DESTINATARIOS
-          const Text(
-            '1. Destinatario',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
+            decoration: BoxDecoration(
+              color: Colors.amber.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Colors.amber.withOpacity(0.5),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.person_outline),
-            title: Text('Conductor individual'),
-          ),
-          _construirDestinatario(),
-
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 20),
-
-          // CONTENIDO
-          const Text(
-            '2. Contenido del comunicado',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.person_outline, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  'Envío individual',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
+          _construirDestinatario(),
+        ],
+      ),
+    );
+  }
 
+  Widget _panelContenido() {
+    return _panelComunicaciones(
+      icono: Icons.edit_note_outlined,
+      titulo: 'Contenido del comunicado',
+      descripcion: 'Redacta la información para el conductor.',
+      contenido: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           TextFormField(
             controller: _tituloController,
             enabled: !_formularioBloqueado,
             maxLength: 100,
-            decoration: const InputDecoration(
-              labelText: 'Título',
-              hintText: 'Ej. Nuevos planes de suscripción',
-              border: OutlineInputBorder(),
+            decoration: _decoracionCampo(
+              titulo: 'Título',
+              ayuda: 'Ej. Renueva tu suscripción',
             ),
             validator: (valor) =>
                 _validarTexto(valor, 'El título', 100),
           ),
-
-          const SizedBox(height: 12),
-
+          const SizedBox(height: 10),
           TextFormField(
             controller: _mensajeController,
             enabled: !_formularioBloqueado,
             maxLength: 200,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Mensaje corto',
-              hintText: 'Escribe un resumen del comunicado',
-              border: OutlineInputBorder(),
+            minLines: 2,
+            maxLines: 3,
+            decoration: _decoracionCampo(
+              titulo: 'Mensaje de notificación',
+              ayuda: 'Texto que aparecerá en el celular',
             ),
             validator: (valor) =>
                 _validarTexto(valor, 'El mensaje corto', 200),
           ),
-
-          const SizedBox(height: 12),
-
+          const SizedBox(height: 10),
           TextFormField(
             controller: _contenidoController,
             enabled: !_formularioBloqueado,
             maxLength: 10000,
-            minLines: 6,
+            minLines: 5,
             maxLines: 12,
-            decoration: const InputDecoration(
-              labelText: 'Contenido completo',
-              hintText: 'Escribe la información para el conductor',
-              alignLabelWithHint: true,
-              border: OutlineInputBorder(),
+            decoration: _decoracionCampo(
+              titulo: 'Contenido completo',
+              ayuda: 'Escribe aquí toda la información...',
             ),
             validator: (valor) =>
                 _validarTexto(valor, 'El contenido', 10000),
           ),
-
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 20),
-
-          // ACCIÓN
-          const Text(
-            '3. Acción del comunicado',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
-
+          const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             value: _accion,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Acción opcional',
-              border: OutlineInputBorder(),
+            decoration: _decoracionCampo(
+              titulo: 'Acción del comunicado',
+              icono: Icons.touch_app_outlined,
             ),
             items: const [
               DropdownMenuItem(
@@ -779,99 +736,385 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
               });
             },
           ),
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 24),
+  Widget _panelVistaPrevia() {
+    final tema = Theme.of(context);
+    final colores = tema.colorScheme;
 
-          if (!_enviosHabilitados)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: Colors.amber.shade300,
-                ),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: Colors.orange,
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Módulo en preparación. '
-                          'Los envíos estarán disponibles cuando '
-                          'Meta X Conductor esté integrado.',
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return _panelComunicaciones(
+      icono: Icons.smartphone_outlined,
+      titulo: 'Vista previa en vivo',
+      descripcion: 'Representación del comunicado en el celular.',
+      contenido: AnimatedBuilder(
+        animation: Listenable.merge([
+          _tituloController,
+          _mensajeController,
+          _contenidoController,
+        ]),
+        builder: (context, child) {
+          final titulo = _tituloController.text.trim();
+          final mensaje = _mensajeController.text.trim();
+          final contenido = _contenidoController.text.trim();
 
-          if (_resultadoIncierto)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                'El resultado del envío no está confirmado. '
-                    'Se conserva el identificador de la operación '
-                    'para evitar duplicados.',
-                style: TextStyle(color: Colors.orange),
-              ),
-            ),
-
-          const SizedBox(height: 24),
-
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              OutlinedButton.icon(
-                onPressed:
-                _enviando ? null : _mostrarVistaPrevia,
-                icon: const Icon(Icons.visibility_outlined),
-                label: const Text('Vista previa'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 18,
-                  ),
+              Text(
+                'NOTIFICACIÓN PUSH',
+                style: tema.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.1,
                 ),
               ),
-              ElevatedButton.icon(
-                onPressed: !_enviosHabilitados ||
-                    _enviando ||
-                    _resultadoIncierto
-                    ? null
-                    : _confirmarEnvio,
-                icon: _enviando
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colores.onSurface.withOpacity(0.045),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: tema.dividerColor.withOpacity(0.25),
                   ),
-                )
-                    : const Icon(Icons.send_outlined),
-                label: Text(
-                  _enviando
-                      ? 'Procesando...'
-                      : 'Enviar comunicado',
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amber,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.amber,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: const Icon(
+                            Icons.local_taxi,
+                            size: 18,
+                            color: Colors.black,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Meta X Conductor',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'Ahora',
+                          style: tema.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      titulo.isEmpty
+                          ? 'Título del comunicado'
+                          : titulo,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      mensaje.isEmpty
+                          ? 'Aquí aparecerá el mensaje corto.'
+                          : mensaje,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text(
+                'CONTENIDO EN LA APLICACIÓN',
+                style: tema.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: tema.dividerColor.withOpacity(0.35),
                   ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titulo.isEmpty
+                          ? 'Título del comunicado'
+                          : titulo,
+                      style: tema.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      mensaje.isEmpty
+                          ? 'Resumen del comunicado.'
+                          : mensaje,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxHeight: 260,
+                      ),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: Text(
+                          contenido.isEmpty
+                              ? 'El contenido completo aparecerá aquí.'
+                              : contenido,
+                          style: const TextStyle(height: 1.5),
+                        ),
+                      ),
+                    ),
+                    if (_accion == 'adquirir_suscripcion') ...[
+                      const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: Colors.amber,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Adquirir suscripción',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _filaResumen(String etiqueta, String valor) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(etiqueta),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              valor,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _panelResumen() {
+    return _panelComunicaciones(
+      icono: Icons.analytics_outlined,
+      titulo: 'Resumen del envío',
+      contenido: Column(
+        children: [
+          _filaResumen(
+            'Tipo de envío',
+            'Individual',
+          ),
+          const Divider(height: 16),
+          _filaResumen(
+            'Destinatarios',
+            _seleccionado == null ? '0' : '1',
+          ),
+          const Divider(height: 16),
+          _filaResumen(
+            'Conductor',
+            _seleccionado == null
+                ? 'Sin seleccionar'
+                : _nombreConductor(_seleccionado!.data()),
+          ),
+          const Divider(height: 16),
+          _filaResumen(
+            'Acción',
+            _accion == 'adquirir_suscripcion'
+                ? 'Adquirir suscripción'
+                : 'Solo información',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avisoComunicaciones(String mensaje) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.amber.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: Colors.amber.withOpacity(0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline,
+            color: Colors.amber.shade800,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(mensaje),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _panelAcciones() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_enviosHabilitados) ...[
+          _avisoComunicaciones(
+            'Los envíos están temporalmente deshabilitados '
+                'durante el desarrollo.',
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (_resultadoIncierto) ...[
+          _avisoComunicaciones(
+            'El resultado del envío no está confirmado. '
+                'Se conserva el identificador de la operación '
+                'para evitar duplicados.',
+          ),
+          const SizedBox(height: 12),
+        ],
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            ElevatedButton.icon(
+              onPressed: !_enviosHabilitados ||
+                  _enviando ||
+                  _resultadoIncierto
+                  ? null
+                  : _confirmarEnvio,
+              icon: _enviando
+                  ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                ),
+              )
+                  : const Icon(Icons.send_outlined),
+              label: Text(
+                _enviando
+                    ? 'Procesando...'
+                    : 'Enviar comunicado',
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.amber,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _construirFormulario() {
+    return Form(
+      key: _formKey,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final dosColumnas = constraints.maxWidth >= 850;
+
+          final editor = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _panelDestinatarios(),
+              const SizedBox(height: 14),
+              _panelContenido(),
+            ],
+          );
+
+          final vistaPrevia = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _panelVistaPrevia(),
+              const SizedBox(height: 14),
+              _panelResumen(),
+            ],
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (dosColumnas)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: editor,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 4,
+                      child: vistaPrevia,
+                    ),
+                  ],
+                )
+              else ...[
+                editor,
+                const SizedBox(height: 14),
+                vistaPrevia,
+              ],
+              const SizedBox(height: 18),
+              _panelAcciones(),
+            ],
+          );
+        },
       ),
     );
   }
@@ -882,24 +1125,98 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    final rol = (
+        context.watch<OperadorProvider>().rolActual ?? ''
+    ).trim();
+
+    final puedeGestionarCategorias =
+        rol == 'Master' || rol == 'operadorFull';
+
     return MainLayout(
       pageTitle: 'Comunicaciones',
-      content: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 900,
+      content: LayoutBuilder(
+        builder: (context, constraints) {
+          final compacto = constraints.maxWidth < 600;
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(compacto ? 12 : 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 16,
+                  runSpacing: 12,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Centro de comunicaciones',
+                          style: tema.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: compacto ? 22 : 28,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Gestiona la información de tus conductores.',
+                          style: tema.textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                    if (puedeGestionarCategorias)
+                      OutlinedButton.icon(
+                        onPressed: _formularioBloqueado
+                            ? null
+                            : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                              const CategoriasComunicadosPage(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.category_outlined),
+                        label: const Text('Gestionar categorías'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.only(
+                      bottom: 10,
+                      left: 2,
+                      right: 2,
+                    ),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: Colors.amber,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                    child: const Text(
+                      'Nuevo comunicado',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _construirFormulario(),
+              ],
             ),
-            child: Card(
-              elevation: 1,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: _construirFormulario(),
-              ),
-            ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

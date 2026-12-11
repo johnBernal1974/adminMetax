@@ -1324,3 +1324,35 @@ test("40 - Recalcular destinatarios con información actual", async () => {
   assert.equal(primero.total_destinatarios, 2);
   assert.equal(segundo.total_destinatarios, 1);
 });
+
+test("41 - No clasificar una suscripcion malformada como inexistente o vencida", async () => {
+
+  prepararEntorno();
+
+  documentos.get("Drivers/a").suscripcion =
+    "estructura-invalida";
+
+  for (const estado of [
+    "sin_suscripcion",
+    "sin_vigencia",
+    "vencida",
+    "vigente",
+  ]) {
+
+    const resultado = await evaluar(
+      categoriaDinamica({
+        condiciones: [
+          condicion("estado_suscripcion", "igual", estado),
+        ],
+      })
+    );
+
+    assert.equal(
+      resultado.destinatarios.some(
+        (destinatario) => destinatario.conductor_id === "a"
+      ),
+      false,
+      `Una suscripcion malformada no debe coincidir con ${estado}`
+    );
+  }
+});
