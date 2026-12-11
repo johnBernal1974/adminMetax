@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../providers/operador_provider.dart';
 import 'categorias_comunicados_page.dart';
 
+
 class ComunicacionesPage extends StatefulWidget {
   const ComunicacionesPage({super.key});
 
@@ -47,6 +48,33 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
 
   String _busqueda = '';
   String _accion = 'ninguna';
+
+  // Modalidades y segmentación de destinatarios.
+  String _modalidadDestinatarios = 'individual';
+
+  List<Map<String, dynamic>> _categoriasActivas = [];
+
+  String? _categoriaSeleccionadaId;
+
+  Map<String, dynamic>? _resumenDestinatarios;
+
+  bool _cargandoCategorias = false;
+  bool _calculandoDestinatarios = false;
+
+  String? _errorCategorias;
+  String? _errorDestinatarios;
+
+// Evita aplicar respuestas de consultas anteriores.
+  int _versionConsultaDestinatarios = 0;
+  int _versionConsultaCategorias = 0;
+
+  bool get _puedeEnvioMasivo {
+    final rol = (
+        context.read<OperadorProvider>().rolActual ?? ''
+    ).trim();
+
+    return rol == 'Master' || rol == 'operadorFull';
+  }
 
   @override
   void initState() {
@@ -105,6 +133,292 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
         _errorCarga = 'No fue posible cargar los conductores.';
       });
     }
+  }
+
+  // =========================================================
+// CATEGORÍAS Y SEGMENTACIÓN DE DESTINATARIOS
+// =========================================================
+
+  Future<void> _cargarCategoriasActivas() async {
+    if (!mounted || !_puedeEnvioMasivo) return;
+
+    final version = ++_versionConsultaCategorias;
+
+    setState(() {
+      _cargandoCategorias = true;
+      _errorCategorias = null;
+      _categoriasActivas = [];
+      _categoriaSeleccionadaId = null;
+      _resumenDestinatarios = null;
+      _errorDestinatarios = null;
+      _calculandoDestinatarios = false;
+      _versionConsultaDestinatarios++;
+    });
+
+    debugPrint('[COMUNICADOS] Cargando categorías activas');
+
+    try {
+      final respuesta = await _functions
+          .httpsCallable('listarCategoriasComunicados')
+          .call();
+
+      final datos = Map<String, dynamic>.from(
+        respuesta.data as Map,
+      );
+
+      final categorias = (datos['categorias'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .where((item) => item['habilitada'] == true)
+          .toList();
+
+      if (!mounted ||
+          version != _versionConsultaCategorias ||
+          !_puedeEnvioMasivo ||
+          _modalidadDestinatarios != 'categoria') {
+        return;
+      }
+
+      setState(() {
+        _categoriasActivas = categorias;
+        _cargandoCategorias = false;
+      });
+
+      debugPrint(
+        '[COMUNICADOS] Categorías activas: ${categorias.length}',
+      );
+    } catch (_) {
+      if (!mounted ||
+          version != _versionConsultaCategorias ||
+          !_puedeEnvioMasivo) {
+        return;
+      }
+
+      setState(() {
+        _cargandoCategorias = false;
+        _errorCategorias =
+        'No fue posible cargar las categorías.';
+      });
+
+      debugPrint('[COMUNICADOS] Error cargando categorías');
+    }
+  }
+
+  Future<void> _cambiarModalidadDestinatarios(
+      String modalidad,
+      ) async {
+    if (_formularioBloqueado) return;
+
+    if (!const {
+      'individual',
+      'categoria',
+      'general',
+    }.contains(modalidad)) {
+      return;
+    }
+
+    if (modalidad != 'individual' && !_puedeEnvioMasivo) {
+      return;
+    }
+
+    if (_modalidadDestinatarios == modalidad) return;
+
+    _busquedaController.clear();
+
+    setState(() {
+      _modalidadDestinatarios = modalidad;
+      _seleccionado = null;
+      _busqueda = '';
+
+      _categoriasActivas = [];
+      _categoriaSeleccionadaId = null;
+      _resumenDestinatarios = null;
+
+      _errorCategorias = null;
+      _errorDestinatarios = null;
+
+      _cargandoCategorias = false;
+      _calculandoDestinatarios = false;
+
+      _versionConsultaDestinatarios++;
+      _versionConsultaCategorias++;
+    });
+
+    debugPrint(
+      '[COMUNICADOS] Modalidad seleccionada: $modalidad',
+    );
+
+    if (modalidad == 'categoria') {
+      await _cargarCategoriasActivas();
+    } else if (modalidad == 'general') {
+      await _calcularDestinatarios();
+    }
+  }
+
+  Future<void> _seleccionarCategoria(String? categoriaId) async {
+    if (_formularioBloqueado ||
+        !_puedeEnvioMasivo ||
+        _modalidadDestinatarios != 'categoria') {
+      return;
+    }
+
+    if (categoriaId != null &&
+        !_categoriasActivas.any(
+              (categoria) => categoria['id'] == categoriaId,
+        )) {
+      return;
+    }
+
+    setState(() {
+      _categoriaSeleccionadaId = categoriaId;
+      _resumenDestinatarios = null;
+      _errorDestinatarios = null;
+      _calculandoDestinatarios = false;
+      _versionConsultaDestinatarios++;
+    });
+
+    if (categoriaId != null) {
+      await _calcularDestinatarios();
+    }
+  }
+
+  Future<void> _calcularDestinatarios() async {
+    if (!mounted ||
+        !_puedeEnvioMasivo ||
+        _formularioBloqueado ||
+        _modalidadDestinatarios == 'individual') {
+      return;
+    }
+
+    final modalidad = _modalidadDestinatarios;
+    final categoriaId = _categoriaSeleccionadaId;
+
+    if (modalidad == 'categoria' && categoriaId == null) {
+      return;
+    }
+
+    final version = ++_versionConsultaDestinatarios;
+
+    setState(() {
+      _calculandoDestinatarios = true;
+      _resumenDestinatarios = null;
+      _errorDestinatarios = null;
+    });
+
+    final datos = <String, dynamic>{
+      'tipo': modalidad == 'general'
+          ? 'general'
+          : 'guardada',
+      if (modalidad == 'categoria')
+        'categoriaId': categoriaId,
+    };
+
+    debugPrint(
+      '[COMUNICADOS] Calculando destinatarios: $modalidad',
+    );
+
+    try {
+      final respuesta = await _functions
+          .httpsCallable('previsualizarDestinatariosComunicados')
+          .call(datos);
+
+      final resultado = Map<String, dynamic>.from(
+        respuesta.data as Map,
+      );
+
+      const campos = [
+        'total_consultados',
+        'total_destinatarios',
+        'total_con_token',
+        'total_sin_token',
+        'excluidos_no_elegibles',
+        'excluidos_condiciones',
+      ];
+
+      for (final campo in campos) {
+        final valor = resultado[campo];
+
+        if (valor is! num ||
+            !valor.isFinite ||
+            valor < 0 ||
+            valor != valor.roundToDouble()) {
+          throw StateError('Resumen de destinatarios inválido');
+        }
+      }
+
+      if (resultado['total_destinatarios'] !=
+          resultado['total_con_token'] +
+              resultado['total_sin_token']) {
+        throw StateError('Totales de destinatarios inconsistentes');
+      }
+
+      if (!mounted ||
+          version != _versionConsultaDestinatarios ||
+          !_puedeEnvioMasivo ||
+          modalidad != _modalidadDestinatarios ||
+          categoriaId != _categoriaSeleccionadaId) {
+        return;
+      }
+
+      setState(() {
+        _resumenDestinatarios = resultado;
+        _calculandoDestinatarios = false;
+      });
+
+      debugPrint(
+        '[COMUNICADOS] Destinatarios calculados: '
+            '${resultado['total_destinatarios']}',
+      );
+    } on FirebaseFunctionsException catch (error) {
+      if (!mounted ||
+          version != _versionConsultaDestinatarios ||
+          !_puedeEnvioMasivo) {
+        return;
+      }
+
+      setState(() {
+        _calculandoDestinatarios = false;
+        _errorDestinatarios = error.message ??
+            'No fue posible calcular los destinatarios.';
+      });
+
+      debugPrint(
+        '[COMUNICADOS] Error de segmentación: ${error.code}',
+      );
+    } catch (_) {
+      if (!mounted ||
+          version != _versionConsultaDestinatarios ||
+          !_puedeEnvioMasivo) {
+        return;
+      }
+
+      setState(() {
+        _calculandoDestinatarios = false;
+        _errorDestinatarios =
+        'No fue posible confirmar los destinatarios.';
+      });
+
+      debugPrint('[COMUNICADOS] Error calculando destinatarios');
+    }
+  }
+
+  String _cantidadDestinatarios(String campo) {
+    if (_calculandoDestinatarios) return 'Calculando...';
+
+    final valor = _resumenDestinatarios?[campo];
+
+    if (valor is! num) return '—';
+
+    return valor.toInt().toString();
+  }
+
+  String get _nombreCategoriaSeleccionada {
+    for (final categoria in _categoriasActivas) {
+      if (categoria['id'] == _categoriaSeleccionadaId) {
+        return _texto(categoria['nombre']);
+      }
+    }
+
+    return 'Sin seleccionar';
   }
 
   String _texto(dynamic valor) {
@@ -195,7 +509,11 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   // =========================================================
 
   Future<void> _confirmarEnvio() async {
-    if (!_enviosHabilitados || _enviando) return;
+    if (!_enviosHabilitados ||
+        _formularioBloqueado ||
+        _modalidadDestinatarios != 'individual') {
+      return;
+    }
 
     if (!_validarFormulario()) return;
 
@@ -236,6 +554,7 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   Future<void> _enviarComunicado() async {
     if (!_enviosHabilitados ||
         _enviando ||
+        _modalidadDestinatarios != 'individual' ||
         _seleccionado == null) {
       return;
     }
@@ -386,6 +705,19 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
       _accion = 'ninguna';
       _operacionId = null;
       _resultadoIncierto = false;
+      _modalidadDestinatarios = 'individual';
+      _categoriaSeleccionadaId = null;
+      _categoriasActivas = [];
+      _resumenDestinatarios = null;
+
+      _cargandoCategorias = false;
+      _calculandoDestinatarios = false;
+
+      _errorCategorias = null;
+      _errorDestinatarios = null;
+
+      _versionConsultaDestinatarios++;
+      _versionConsultaCategorias++;
     });
   }
 
@@ -621,27 +953,41 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   }
 
   Widget _panelDestinatarios() {
+    final modalidad = _puedeEnvioMasivo
+        ? _modalidadDestinatarios
+        : 'individual';
+
     return _panelComunicaciones(
       icono: Icons.people_outline,
       titulo: 'Destinatarios',
       descripcion: 'Selecciona quién recibirá el comunicado.',
       contenido: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.amber.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: Colors.amber.withOpacity(0.5),
-              ),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
+          if (_puedeEnvioMasivo)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _opcionModalidad(
+                  'individual',
+                  'Individual',
+                  Icons.person_outline,
+                ),
+                _opcionModalidad(
+                  'categoria',
+                  'Por categoría',
+                  Icons.category_outlined,
+                ),
+                _opcionModalidad(
+                  'general',
+                  'Todos los conductores',
+                  Icons.groups_outlined,
+                ),
+              ],
+            )
+          else
+            const Row(
               children: [
                 Icon(Icons.person_outline, size: 18),
                 SizedBox(width: 8),
@@ -653,9 +999,184 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                 ),
               ],
             ),
+
+          const SizedBox(height: 18),
+
+          if (modalidad == 'individual')
+            _construirDestinatario(),
+
+          if (modalidad == 'categoria')
+            _construirSelectorCategorias(),
+
+          if (modalidad == 'general')
+            _avisoComunicaciones(
+              'El comunicado estará dirigido a todos los '
+                  'conductores activados y no bloqueados que '
+                  'cumplan las condiciones de elegibilidad.',
+            ),
+
+          if (modalidad != 'individual') ...[
+            const SizedBox(height: 14),
+
+            if (_calculandoDestinatarios) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 10),
+              const Text('Calculando destinatarios...'),
+            ],
+
+            if (_errorDestinatarios != null)
+              Text(
+                _errorDestinatarios!,
+                style: const TextStyle(color: Colors.red),
+              ),
+
+            if (_resumenDestinatarios != null)
+              _indicadorDestinatarios(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _opcionModalidad(
+      String modalidad,
+      String titulo,
+      IconData icono,
+      ) {
+    final seleccionada =
+        _modalidadDestinatarios == modalidad;
+
+    return ChoiceChip(
+      avatar: Icon(icono, size: 18),
+      label: Text(titulo),
+      selected: seleccionada,
+      selectedColor: Colors.amber.withOpacity(0.25),
+      onSelected: _formularioBloqueado
+          ? null
+          : (seleccionar) {
+        if (seleccionar) {
+          _cambiarModalidadDestinatarios(modalidad);
+        }
+      },
+    );
+  }
+
+  Widget _construirSelectorCategorias() {
+    if (_cargandoCategorias) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LinearProgressIndicator(),
+          SizedBox(height: 10),
+          Text('Cargando categorías activas...'),
+        ],
+      );
+    }
+
+    if (_errorCategorias != null) {
+      return Text(
+        _errorCategorias!,
+        style: const TextStyle(color: Colors.red),
+      );
+    }
+
+    if (_categoriasActivas.isEmpty) {
+      return _avisoComunicaciones(
+        'No hay categorías activas. Puedes habilitar o crear '
+            'una desde Gestionar categorías.',
+      );
+    }
+
+    return DropdownButtonFormField<String>(
+      key: ValueKey(_categoriaSeleccionadaId),
+      value: _categoriaSeleccionadaId,
+      isExpanded: true,
+      decoration: _decoracionCampo(
+        titulo: 'Seleccionar categoría',
+        icono: Icons.category_outlined,
+      ),
+      items: _categoriasActivas.map((categoria) {
+        final nombre = _texto(categoria['nombre']);
+
+        final tipo = categoria['tipo'] == 'dinamica'
+            ? 'Dinámica'
+            : 'Manual';
+
+        return DropdownMenuItem<String>(
+          value: categoria['id'] as String,
+          child: Text(
+            '$nombre ($tipo)',
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 16),
-          _construirDestinatario(),
+        );
+      }).toList(),
+      onChanged: _formularioBloqueado
+          ? null
+          : (valor) {
+        _seleccionarCategoria(valor);
+      },
+    );
+  }
+
+  Widget _indicadorDestinatarios() {
+    final total = (
+        _resumenDestinatarios?['total_destinatarios'] as num?
+    )?.toInt() ?? 0;
+
+    final color = total > 0
+        ? Colors.green
+        : Colors.orange;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: color.withOpacity(0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.groups_outlined, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '$total destinatarios elegibles',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Con token: '
+                '${_cantidadDestinatarios('total_con_token')}',
+          ),
+          Text(
+            'Sin token: '
+                '${_cantidadDestinatarios('total_sin_token')}',
+          ),
+          if (total == 0) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'No hay conductores que cumplan las condiciones.',
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'Cálculo preliminar. No se ha enviado '
+                'ningún comunicado.',
+            style: TextStyle(fontSize: 12),
+          ),
         ],
       ),
     );
@@ -944,6 +1465,18 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   }
 
   Widget _panelResumen() {
+    final modalidad = _puedeEnvioMasivo
+        ? _modalidadDestinatarios
+        : 'individual';
+
+    final individual = modalidad == 'individual';
+
+    final tipoEnvio = individual
+        ? 'Individual'
+        : modalidad == 'categoria'
+        ? 'Por categoría'
+        : 'General';
+
     return _panelComunicaciones(
       icono: Icons.analytics_outlined,
       titulo: 'Resumen del envío',
@@ -951,21 +1484,76 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
         children: [
           _filaResumen(
             'Tipo de envío',
-            'Individual',
+            tipoEnvio,
           ),
+
           const Divider(height: 16),
+
           _filaResumen(
             'Destinatarios',
-            _seleccionado == null ? '0' : '1',
+            individual
+                ? (_seleccionado == null ? '0' : '1')
+                : _cantidadDestinatarios(
+              'total_destinatarios',
+            ),
           ),
+
+          if (individual) ...[
+            const Divider(height: 16),
+            _filaResumen(
+              'Conductor',
+              _seleccionado == null
+                  ? 'Sin seleccionar'
+                  : _nombreConductor(_seleccionado!.data()),
+            ),
+          ],
+
+          if (modalidad == 'categoria') ...[
+            const Divider(height: 16),
+            _filaResumen(
+              'Categoría',
+              _nombreCategoriaSeleccionada,
+            ),
+          ],
+
+          if (!individual) ...[
+            const Divider(height: 16),
+            _filaResumen(
+              'Consultados',
+              _cantidadDestinatarios('total_consultados'),
+            ),
+
+            const Divider(height: 16),
+            _filaResumen(
+              'Con token',
+              _cantidadDestinatarios('total_con_token'),
+            ),
+
+            const Divider(height: 16),
+            _filaResumen(
+              'Sin token',
+              _cantidadDestinatarios('total_sin_token'),
+            ),
+
+            const Divider(height: 16),
+            _filaResumen(
+              'No elegibles',
+              _cantidadDestinatarios(
+                'excluidos_no_elegibles',
+              ),
+            ),
+
+            const Divider(height: 16),
+            _filaResumen(
+              'No cumplen condiciones',
+              _cantidadDestinatarios(
+                'excluidos_condiciones',
+              ),
+            ),
+          ],
+
           const Divider(height: 16),
-          _filaResumen(
-            'Conductor',
-            _seleccionado == null
-                ? 'Sin seleccionar'
-                : _nombreConductor(_seleccionado!.data()),
-          ),
-          const Divider(height: 16),
+
           _filaResumen(
             'Acción',
             _accion == 'adquirir_suscripcion'
@@ -1172,13 +1760,21 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                       OutlinedButton.icon(
                         onPressed: _formularioBloqueado
                             ? null
-                            : () {
-                          Navigator.of(context).push(
+                            : () async {
+                          await Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
                               const CategoriasComunicadosPage(),
                             ),
                           );
+
+                          if (!mounted || !_puedeEnvioMasivo) return;
+
+                          if (_modalidadDestinatarios == 'categoria') {
+                            await _cargarCategoriasActivas();
+                          } else if (_modalidadDestinatarios == 'general') {
+                            await _calcularDestinatarios();
+                          }
                         },
                         icon: const Icon(Icons.category_outlined),
                         label: const Text('Gestionar categorías'),
