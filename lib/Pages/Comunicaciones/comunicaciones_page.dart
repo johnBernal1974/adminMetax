@@ -33,7 +33,7 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
 
   // Protección temporal durante el desarrollo.
   // No habilitar hasta completar Meta X Conductor.
-  static const bool _enviosHabilitados = false;
+  static const bool _enviosHabilitados = true;
 
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _conductores = [];
 
@@ -496,12 +496,43 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   bool _validarFormulario() {
     final valido = _formKey.currentState?.validate() ?? false;
 
-    if (_seleccionado == null) {
-      _mostrarMensaje('Debes seleccionar un conductor.');
+    if (!valido) return false;
+
+    if (_modalidadDestinatarios == 'individual') {
+      if (_seleccionado == null) {
+        _mostrarMensaje('Debes seleccionar un conductor.');
+        return false;
+      }
+
+      return true;
+    }
+
+    if (!_puedeEnvioMasivo) {
+      _mostrarMensaje('No tienes permiso para realizar envíos masivos.');
       return false;
     }
 
-    return valido;
+    if (_modalidadDestinatarios == 'categoria' &&
+        _categoriaSeleccionadaId == null) {
+      _mostrarMensaje('Debes seleccionar una categoría.');
+      return false;
+    }
+
+    if (_calculandoDestinatarios ||
+        _resumenDestinatarios == null) {
+      _mostrarMensaje('Debes confirmar los destinatarios.');
+      return false;
+    }
+
+    final total =
+        _resumenDestinatarios?['total_destinatarios'] as num? ?? 0;
+
+    if (total <= 0) {
+      _mostrarMensaje('No hay destinatarios elegibles.');
+      return false;
+    }
+
+    return true;
   }
 
   // =========================================================
@@ -509,22 +540,57 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   // =========================================================
 
   Future<void> _confirmarEnvio() async {
-    if (!_enviosHabilitados ||
-        _formularioBloqueado ||
-        _modalidadDestinatarios != 'individual') {
+    if (!_enviosHabilitados || _formularioBloqueado) {
       return;
     }
 
     if (!_validarFormulario()) return;
+
+    final individual =
+        _modalidadDestinatarios == 'individual';
+
+    final total = individual
+        ? 1
+        : (_resumenDestinatarios?['total_destinatarios']
+    as num? ?? 0).toInt();
+
+    final String destinatario;
+
+    if (individual) {
+      destinatario = _nombreConductor(_seleccionado!.data());
+    } else if (_modalidadDestinatarios == 'categoria') {
+      destinatario = 'la categoría $_nombreCategoriaSeleccionada';
+    } else {
+      destinatario = 'todos los conductores elegibles';
+    }
 
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Confirmar envío'),
-          content: Text(
-            '¿Deseas enviar este comunicado a '
-                '${_nombreConductor(_seleccionado!.data())}?',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '¿Deseas enviar este comunicado a $destinatario?',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Destinatarios: $total',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (!individual) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'La cantidad definitiva se verificará '
+                      'al realizar el envío.',
+                ),
+              ],
+            ],
           ),
           actions: [
             TextButton(
@@ -552,12 +618,14 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
   // =========================================================
 
   Future<void> _enviarComunicado() async {
-    if (!_enviosHabilitados ||
-        _enviando ||
-        _modalidadDestinatarios != 'individual' ||
-        _seleccionado == null) {
+    if (!_enviosHabilitados || _formularioBloqueado) {
       return;
     }
+
+    if (!_validarFormulario()) return;
+
+    final individual =
+        _modalidadDestinatarios == 'individual';
 
     // Genera un ID local de 20 caracteres.
     // No crea ningún documento en Firestore.
@@ -566,8 +634,17 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
 
     final datos = <String, dynamic>{
       'operacion_id': _operacionId,
-      'tipo_envio': 'individual',
-      'conductor_id': _seleccionado!.id,
+      'tipo_envio': individual ? 'individual' : 'masivo',
+
+      if (individual)
+        'conductor_id': _seleccionado!.id,
+
+      if (!individual)
+        'segmento': _modalidadDestinatarios,
+
+      if (_modalidadDestinatarios == 'categoria')
+        'categoria_id': _categoriaSeleccionadaId,
+
       'titulo': _tituloController.text.trim(),
       'mensaje_corto': _mensajeController.text.trim(),
       'contenido': _contenidoController.text.trim(),
@@ -579,11 +656,16 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
       _enviando = true;
     });
 
-    debugPrint('[COMUNICADOS] Iniciando envío individual');
+    debugPrint(
+      '[COMUNICADOS] Iniciando envío: $_modalidadDestinatarios',
+    );
 
     try {
       final callable = _functions.httpsCallable(
         'enviarComunicado',
+        options: HttpsCallableOptions(
+          timeout: const Duration(seconds: 540),
+        ),
       );
 
       final respuesta = await callable.call(datos);
@@ -606,6 +688,52 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
         _mostrarMensaje(
           'El comunicado está registrado, pero su '
               'procesamiento aún no está confirmado.',
+        );
+
+        return;
+      }
+
+      if (!individual) {
+        final total = resultado['total_destinatarios'] ?? 0;
+        final enviados = resultado['total_enviados_fcm'] ?? 0;
+        final fallidos = resultado['total_fallidos'] ?? 0;
+        final sinToken = resultado['total_sin_token'] ?? 0;
+        final inciertos = resultado['total_inciertos'] ?? 0;
+        final noElegibles = resultado['total_no_elegibles'] ?? 0;
+
+        _limpiarFormulario();
+
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) {
+            return AlertDialog(
+              title: const Text('Resultado del envío'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _filaResumen('Destinatarios', '$total'),
+                  const Divider(),
+                  _filaResumen('Aceptados por Firebase', '$enviados'),
+                  _filaResumen('Fallidos', '$fallidos'),
+                  _filaResumen('Sin token', '$sinToken'),
+                  _filaResumen('Sin confirmar', '$inciertos'),
+                  _filaResumen('No elegibles', '$noElegibles'),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'La recepción y lectura se confirmarán '
+                        'desde Meta X Conductor.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cerrar'),
+                ),
+              ],
+            );
+          },
         );
 
         return;
