@@ -126,10 +126,26 @@ const dbSimulada = {
           throw new Error("Documento inexistente");
         }
 
-        copia.set(ruta, {
-          ...copia.get(ruta),
-          ...datos,
-        });
+       const actualizado = {
+         ...copia.get(ruta),
+       };
+
+       for (const [campo, valor] of Object.entries(datos)) {
+         if (
+           valor &&
+           typeof valor === "object" &&
+           typeof valor.__incremento === "number"
+         ) {
+           actualizado[campo] =
+             (typeof actualizado[campo] === "number"
+               ? actualizado[campo]
+               : 0) + valor.__incremento;
+         } else {
+           actualizado[campo] = valor;
+         }
+       }
+
+       copia.set(ruta, actualizado);
       }
     }
 
@@ -150,6 +166,12 @@ function firestoreSimulado() {
 firestoreSimulado.FieldValue = {
   serverTimestamp() {
     return Timestamp.now();
+  },
+
+  increment(valor) {
+    return {
+      __incremento: valor,
+    };
   },
 };
 
@@ -213,6 +235,7 @@ const {
   enviarComunicado,
   obtenerComunicadoConductor,
   listarComunicadosConductor,
+  confirmarComunicadoConductor,
 } = require("./comunicados");
 
 // ======================================================
@@ -1298,4 +1321,367 @@ test("48 - Mostrar únicamente comunicados masivos disponibles", async () => {
   const excluido = await consultarBandeja();
 
   assert.equal(excluido.total, 0);
+});
+
+// ======================================================
+// PRUEBAS DE RECEPCIÓN Y LECTURA
+// ======================================================
+
+async function confirmarComunicado(
+  id,
+  tipo = "recepcion",
+  conductorId = "conductor-prueba"
+) {
+  return confirmarComunicadoConductor.run({
+    auth: {
+      uid: conductorId,
+    },
+    data: {
+      comunicado_id: id,
+      tipo,
+    },
+  });
+}
+
+function obtenerRegistroConfirmacion(id) {
+  return {
+    comunicado: documentos.get(
+      `comunicados/${id}`
+    ),
+    destinatario: documentos.get(
+      `comunicados_destinatarios/${id}_conductor-prueba`
+    ),
+  };
+}
+
+test("49 - Rechazar confirmación sin autenticación", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await assert.rejects(
+    confirmarComunicadoConductor.run({
+      data: {
+        comunicado_id: id,
+        tipo: "recepcion",
+      },
+    }),
+    { code: "unauthenticated" }
+  );
+});
+
+test("50 - Rechazar confirmaciones inválidas", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await assert.rejects(
+    confirmarComunicado("incorrecto"),
+    { code: "invalid-argument" }
+  );
+
+  await assert.rejects(
+    confirmarComunicado(id, "desconocido"),
+    { code: "invalid-argument" }
+  );
+});
+
+test("51 - Registrar recepción sin marcar lectura", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const resultado = await confirmarComunicado(id);
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(resultado.confirmado, true);
+  assert.equal(resultado.nueva_recepcion, true);
+  assert.equal(resultado.nueva_lectura, false);
+
+  assert.equal(destinatario.recibido, true);
+  assert.ok(destinatario.recibido_en);
+  assert.equal(destinatario.leido, false);
+  assert.equal(destinatario.leido_en, null);
+
+  assert.equal(comunicado.total_recibidos, 1);
+  assert.equal(comunicado.total_leidos, 0);
+});
+
+test("52 - Evitar recepción duplicada", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await confirmarComunicado(id);
+
+  const anterior = JSON.stringify(
+    [...documentos.entries()]
+  );
+
+  const resultado = await confirmarComunicado(id);
+
+  assert.equal(resultado.nueva_recepcion, false);
+
+  assert.equal(
+    JSON.stringify([...documentos.entries()]),
+    anterior
+  );
+});
+
+test("53 - Registrar lectura después de recepción", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await confirmarComunicado(id);
+
+  const resultado = await confirmarComunicado(
+    id,
+    "lectura"
+  );
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(resultado.nueva_recepcion, false);
+  assert.equal(resultado.nueva_lectura, true);
+
+  assert.equal(destinatario.recibido, true);
+  assert.equal(destinatario.leido, true);
+  assert.ok(destinatario.leido_en);
+
+  assert.equal(comunicado.total_recibidos, 1);
+  assert.equal(comunicado.total_leidos, 1);
+});
+
+test("54 - La lectura directa confirma recepción", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const resultado = await confirmarComunicado(
+    id,
+    "lectura"
+  );
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(resultado.nueva_recepcion, true);
+  assert.equal(resultado.nueva_lectura, true);
+
+  assert.equal(destinatario.recibido, true);
+  assert.equal(destinatario.leido, true);
+
+  assert.equal(comunicado.total_recibidos, 1);
+  assert.equal(comunicado.total_leidos, 1);
+});
+
+test("55 - Evitar lectura duplicada", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  await confirmarComunicado(id, "lectura");
+
+  const anterior = JSON.stringify(
+    [...documentos.entries()]
+  );
+
+  const resultado = await confirmarComunicado(
+    id,
+    "lectura"
+  );
+
+  assert.equal(resultado.nueva_recepcion, false);
+  assert.equal(resultado.nueva_lectura, false);
+
+  assert.equal(
+    JSON.stringify([...documentos.entries()]),
+    anterior
+  );
+});
+
+test("56 - Impedir confirmación de otro conductor", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.set("Drivers/otro-conductor", {
+    Verificacion_Status: "activado",
+  });
+
+  const anterior = JSON.stringify(
+    [...documentos.entries()]
+  );
+
+  await assert.rejects(
+    confirmarComunicadoConductor.run({
+      auth: {
+        uid: "otro-conductor",
+      },
+      data: {
+        comunicado_id: id,
+        tipo: "lectura",
+        conductor_id: "conductor-prueba",
+      },
+    }),
+    { code: "not-found" }
+  );
+
+  assert.equal(
+    JSON.stringify([...documentos.entries()]),
+    anterior
+  );
+});
+
+test("57 - Rechazar confirmaciones de conductores no autorizados", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  for (const conductor of [
+    {
+      Verificacion_Status: "registrado",
+    },
+    {
+      Verificacion_Status: "activado",
+      "38_Esta_bloqueado": true,
+    },
+  ]) {
+    documentos.set(
+      "Drivers/conductor-prueba",
+      conductor
+    );
+
+    await assert.rejects(
+      confirmarComunicado(id, "lectura"),
+      { code: "permission-denied" }
+    );
+  }
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(destinatario.leido, false);
+  assert.equal(comunicado.total_leidos, 0);
+});
+
+test("58 - Actualizar contador de pendientes de la bandeja", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const antes = await consultarBandeja();
+
+  assert.equal(antes.total_sin_leer, 1);
+
+  await confirmarComunicado(id, "lectura");
+
+  const despues = await consultarBandeja();
+
+  assert.equal(despues.total, 1);
+  assert.equal(despues.total_sin_leer, 0);
+  assert.equal(despues.comunicados[0].leido, true);
+
+  const detalle = await consultarComunicado(id);
+
+  assert.equal(detalle.leido, true);
+  assert.equal(typeof detalle.leido_en, "number");
+});
+
+test("59 - Confirmar comunicado sin token FCM", async () => {
+  const id = await prepararComunicadoConsulta({
+    token: null,
+  });
+
+  await confirmarComunicado(id, "lectura");
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(enviosFCM, 0);
+  assert.equal(destinatario.estado_envio, "sin_token");
+  assert.equal(destinatario.recibido, true);
+  assert.equal(destinatario.leido, true);
+
+  assert.equal(comunicado.total_sin_token, 1);
+  assert.equal(comunicado.total_recibidos, 1);
+  assert.equal(comunicado.total_leidos, 1);
+});
+
+test("60 - Confirmar comunicado masivo disponible", async () => {
+  prepararEntorno();
+
+  const id = "a".repeat(64);
+
+  documentos.set(`comunicados/${id}`, {
+    tipo_envio: "masivo",
+    estado: "procesado",
+    total_destinatarios: 2,
+    total_asignados: 2,
+    total_recibidos: 1,
+    total_leidos: 1,
+  });
+
+  documentos.set(
+    `comunicados_destinatarios/${id}_conductor-prueba`,
+    {
+      comunicado_id: id,
+      conductor_id: "conductor-prueba",
+      estado_envio: "enviado_fcm",
+      leido: false,
+    }
+  );
+
+  await confirmarComunicado(id, "lectura");
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(destinatario.recibido, true);
+  assert.equal(destinatario.leido, true);
+
+  assert.equal(comunicado.total_recibidos, 2);
+  assert.equal(comunicado.total_leidos, 2);
+});
+
+test("61 - Rechazar comunicado masivo incompleto", async () => {
+  prepararEntorno();
+
+  const id = "a".repeat(64);
+
+  documentos.set(`comunicados/${id}`, {
+    tipo_envio: "masivo",
+    estado: "preparando",
+    total_destinatarios: 2,
+    total_asignados: 1,
+    total_leidos: 0,
+  });
+
+  documentos.set(
+    `comunicados_destinatarios/${id}_conductor-prueba`,
+    {
+      comunicado_id: id,
+      conductor_id: "conductor-prueba",
+      estado_envio: "pendiente",
+      leido: false,
+    }
+  );
+
+  await assert.rejects(
+    confirmarComunicado(id, "lectura"),
+    { code: "failed-precondition" }
+  );
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(destinatario.leido, false);
+  assert.equal(comunicado.total_leidos, 0);
+});
+
+test("62 - Rechazar destinatario no elegible", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const ruta =
+    `comunicados_destinatarios/${id}_conductor-prueba`;
+
+  documentos.set(ruta, {
+    ...documentos.get(ruta),
+    estado_envio: "no_elegible",
+  });
+
+  await assert.rejects(
+    confirmarComunicado(id, "lectura"),
+    { code: "permission-denied" }
+  );
+
+  const { comunicado, destinatario } =
+    obtenerRegistroConfirmacion(id);
+
+  assert.equal(destinatario.leido, false);
+  assert.equal(comunicado.total_leidos, 0);
 });

@@ -1238,3 +1238,216 @@ exports.listarComunicadosConductor = onCall(
     }
   }
 );
+
+// ======================================================
+// CONFIRMAR RECEPCIÓN Y LECTURA DE COMUNICADOS
+// ======================================================
+
+exports.confirmarComunicadoConductor = onCall(
+  {
+    region: "us-central1",
+  },
+
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Debes iniciar sesión."
+      );
+    }
+
+    const conductorId = request.auth.uid;
+    const comunicadoId = request.data?.comunicado_id;
+    const tipo = request.data?.tipo;
+
+    if (
+      typeof comunicadoId !== "string" ||
+      !/^[a-f0-9]{64}$/.test(comunicadoId) ||
+      !["recepcion", "lectura"].includes(tipo)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Confirmación no válida."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const conductorRef = db
+      .collection("Drivers")
+      .doc(conductorId);
+
+    const comunicadoRef = db
+      .collection("comunicados")
+      .doc(comunicadoId);
+
+    const destinatarioRef = db
+      .collection("comunicados_destinatarios")
+      .doc(`${comunicadoId}_${conductorId}`);
+
+    const fecha =
+      admin.firestore.FieldValue.serverTimestamp();
+
+    const incrementar =
+      admin.firestore.FieldValue.increment;
+
+    try {
+      const resultado = await db.runTransaction(
+        async (transaction) => {
+          const conductorSnap =
+            await transaction.get(conductorRef);
+
+          const destinatarioSnap =
+            await transaction.get(destinatarioRef);
+
+          const comunicadoSnap =
+            await transaction.get(comunicadoRef);
+
+          if (
+            !conductorSnap.exists ||
+            conductorSnap.data().Verificacion_Status !== "activado" ||
+            conductorSnap.data()["38_Esta_bloqueado"] === true
+          ) {
+            throw new HttpsError(
+              "permission-denied",
+              "Conductor no autorizado."
+            );
+          }
+
+          if (
+            !destinatarioSnap.exists ||
+            !comunicadoSnap.exists
+          ) {
+            throw new HttpsError(
+              "not-found",
+              "El comunicado no está disponible."
+            );
+          }
+
+          const destinatario = destinatarioSnap.data();
+          const comunicado = comunicadoSnap.data();
+
+          if (
+            destinatario.conductor_id !== conductorId ||
+            destinatario.comunicado_id !== comunicadoId ||
+            destinatario.estado_envio === "no_elegible"
+          ) {
+            throw new HttpsError(
+              "permission-denied",
+              "Comunicado no autorizado."
+            );
+          }
+
+          if (comunicado.tipo_envio === "individual") {
+            if (comunicado.conductor_id !== conductorId) {
+              throw new HttpsError(
+                "permission-denied",
+                "Comunicado no autorizado."
+              );
+            }
+          } else if (comunicado.tipo_envio === "masivo") {
+            if (
+              !["pendiente", "procesando", "procesado"]
+                .includes(comunicado.estado) ||
+              !Number.isSafeInteger(
+                comunicado.total_destinatarios
+              ) ||
+              comunicado.total_destinatarios <= 0 ||
+              comunicado.total_asignados !==
+                comunicado.total_destinatarios
+            ) {
+              throw new HttpsError(
+                "failed-precondition",
+                "El comunicado no está disponible."
+              );
+            }
+          } else {
+            throw new HttpsError(
+              "failed-precondition",
+              "Tipo de comunicado no válido."
+            );
+          }
+
+          const nuevaRecepcion =
+            destinatario.recibido !== true;
+
+          const nuevaLectura =
+            tipo === "lectura" &&
+            destinatario.leido !== true;
+
+          const cambiosDestinatario = {};
+          const cambiosComunicado = {};
+
+          // Una lectura también confirma la recepción.
+
+          if (nuevaRecepcion) {
+            cambiosDestinatario.recibido = true;
+            cambiosDestinatario.recibido_en = fecha;
+
+            cambiosComunicado.total_recibidos =
+              incrementar(1);
+          }
+
+          if (nuevaLectura) {
+            cambiosDestinatario.leido = true;
+            cambiosDestinatario.leido_en = fecha;
+
+            cambiosComunicado.total_leidos =
+              incrementar(1);
+          }
+
+          if (nuevaRecepcion || nuevaLectura) {
+            transaction.update(
+              destinatarioRef,
+              cambiosDestinatario
+            );
+
+            transaction.update(
+              comunicadoRef,
+              cambiosComunicado
+            );
+          }
+
+          return {
+            confirmado: true,
+            recibido: true,
+            leido:
+              destinatario.leido === true ||
+              nuevaLectura,
+            nueva_recepcion: nuevaRecepcion,
+            nueva_lectura: nuevaLectura,
+          };
+        }
+      );
+
+      console.info(
+        "[COMUNICADOS][CONFIRMACION] Operación completada",
+        {
+          comunicadoId,
+          tipo,
+          nuevaRecepcion: resultado.nueva_recepcion,
+          nuevaLectura: resultado.nueva_lectura,
+        }
+      );
+
+      return resultado;
+
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      console.error(
+        "[COMUNICADOS][CONFIRMACION] Error",
+        {
+          codigo: error.code || "desconocido",
+        }
+      );
+
+      throw new HttpsError(
+        "internal",
+        "No se pudo confirmar el comunicado."
+      );
+    }
+  }
+);
