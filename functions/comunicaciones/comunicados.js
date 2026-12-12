@@ -1020,3 +1020,221 @@ exports.obtenerComunicadoConductor = onCall(
     }
   }
 );
+
+// ======================================================
+// LISTAR COMUNICADOS ASIGNADOS AL CONDUCTOR
+// ======================================================
+
+exports.listarComunicadosConductor = onCall(
+  {
+    region: "us-central1",
+  },
+
+  async (request) => {
+    try {
+      if (!request.auth) {
+        throw new HttpsError(
+          "unauthenticated",
+          "Debes iniciar sesión."
+        );
+      }
+
+      const conductorId = request.auth.uid;
+      const db = admin.firestore();
+
+      console.info(
+        "[COMUNICADOS][BANDEJA] Consulta iniciada"
+      );
+
+      // Verificar autorización del conductor.
+
+      const conductorSnap = await db
+        .collection("Drivers")
+        .doc(conductorId)
+        .get();
+
+      if (
+        !conductorSnap.exists ||
+        conductorSnap.data().Verificacion_Status !== "activado" ||
+        conductorSnap.data()["38_Esta_bloqueado"] === true
+      ) {
+        throw new HttpsError(
+          "permission-denied",
+          "No tienes autorización para consultar comunicados."
+        );
+      }
+
+      // Consultar exclusivamente sus asignaciones.
+
+      const destinatariosSnap = await db
+        .collection("comunicados_destinatarios")
+        .where("conductor_id", "==", conductorId)
+        .get();
+
+      if (destinatariosSnap.empty) {
+        return {
+          comunicados: [],
+          total: 0,
+          total_sin_leer: 0,
+        };
+      }
+
+      const asignaciones = new Map();
+
+      for (const doc of destinatariosSnap.docs) {
+        const datos = doc.data();
+        const comunicadoId = datos.comunicado_id;
+
+        if (
+          typeof comunicadoId !== "string" ||
+          !/^[a-f0-9]{64}$/.test(comunicadoId) ||
+          datos.conductor_id !== conductorId ||
+          doc.id !== `${comunicadoId}_${conductorId}`
+        ) {
+          continue;
+        }
+
+        if (datos.estado_envio === "no_elegible") {
+          continue;
+        }
+
+        asignaciones.set(comunicadoId, datos);
+      }
+
+      const referencias = Array.from(
+        asignaciones.keys(),
+        (id) => db.collection("comunicados").doc(id)
+      );
+
+      const comunicados = [];
+
+      // Consultar los comunicados asignados.
+
+      const tamanoLote = 100;
+
+      for (
+        let inicio = 0;
+        inicio < referencias.length;
+        inicio += tamanoLote
+      ) {
+        const lote = referencias.slice(
+          inicio,
+          inicio + tamanoLote
+        );
+
+        const documentos = await db.getAll(
+          ...lote,
+          {
+            fieldMask: [
+              "titulo",
+              "mensaje_corto",
+              "creado_en",
+              "tipo_envio",
+              "conductor_id",
+              "estado",
+              "total_destinatarios",
+              "total_asignados",
+            ],
+          }
+        );
+
+        for (const doc of documentos) {
+          if (!doc.exists) continue;
+
+          const comunicado = doc.data();
+          const destinatario = asignaciones.get(doc.id);
+
+          if (!destinatario) continue;
+
+          // Verificar disponibilidad del comunicado.
+
+          if (comunicado.tipo_envio === "individual") {
+            if (
+              comunicado.conductor_id !== conductorId
+            ) {
+              continue;
+            }
+          } else if (
+            comunicado.tipo_envio === "masivo"
+          ) {
+            const disponible =
+              ["pendiente", "procesando", "procesado"]
+                .includes(comunicado.estado) &&
+              Number.isSafeInteger(
+                comunicado.total_destinatarios
+              ) &&
+              comunicado.total_destinatarios > 0 &&
+              comunicado.total_asignados ===
+                comunicado.total_destinatarios;
+
+            if (!disponible) continue;
+          } else {
+            continue;
+          }
+
+          if (
+            typeof comunicado.titulo !== "string" ||
+            typeof comunicado.mensaje_corto !== "string"
+          ) {
+            continue;
+          }
+
+          comunicados.push({
+            comunicado_id: doc.id,
+
+            titulo: comunicado.titulo,
+
+            mensaje_corto: comunicado.mensaje_corto,
+
+            creado_en:
+              comunicado.creado_en?.toMillis() ?? null,
+
+            leido: destinatario.leido === true,
+          });
+        }
+      }
+
+      // Ordenar del más reciente al más antiguo.
+
+      comunicados.sort(
+        (a, b) =>
+          (b.creado_en ?? 0) - (a.creado_en ?? 0)
+      );
+
+      const totalSinLeer = comunicados.filter(
+        (comunicado) => !comunicado.leido
+      ).length;
+
+      console.info(
+        "[COMUNICADOS][BANDEJA] Consulta completada",
+        {
+          total: comunicados.length,
+          totalSinLeer,
+        }
+      );
+
+      return {
+        comunicados,
+        total: comunicados.length,
+        total_sin_leer: totalSinLeer,
+      };
+
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      console.error(
+        "[COMUNICADOS][BANDEJA] Error de consulta",
+        {
+          codigo: error.code || "desconocido",
+        }
+      );
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible consultar los comunicados."
+      );
+    }
+  }
+);

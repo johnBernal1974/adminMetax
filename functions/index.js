@@ -1977,6 +1977,10 @@ exports.obtenerComunicadoConductor =
   require("./comunicaciones/comunicados")
     .obtenerComunicadoConductor;
 
+exports.listarComunicadosConductor =
+  require("./comunicaciones/comunicados")
+    .listarComunicadosConductor;
+
  // ======================================================
  // CATEGORÍAS DE COMUNICACIONES META X
  // ======================================================

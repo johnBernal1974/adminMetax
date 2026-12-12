@@ -23,6 +23,31 @@ function crearReferencia(ruta) {
       return crearReferencia(`${ruta}/${id}`);
     },
 
+        where(campo, operador, valor) {
+          assert.equal(operador, "==");
+
+          return {
+            async get() {
+              const docs = [...documentos.entries()]
+                .filter(([path, datos]) =>
+                  path.startsWith(`${ruta}/`) &&
+                  path.split("/").length ===
+                    ruta.split("/").length + 1 &&
+                  datos[campo] === valor
+                )
+                .map(([path]) =>
+                  obtenerDocumento(crearReferencia(path))
+                );
+
+              return {
+                docs,
+                empty: docs.length === 0,
+                size: docs.length,
+              };
+            },
+          };
+        },
+
     async get() {
       return obtenerDocumento(this);
     },
@@ -44,6 +69,17 @@ const dbSimulada = {
   collection(nombre) {
     return crearReferencia(nombre);
   },
+
+    async getAll(...argumentos) {
+      const referencias = argumentos.filter(
+        (argumento) =>
+          typeof argumento.path === "string"
+      );
+
+      return referencias.map(
+        (ref) => obtenerDocumento(ref)
+      );
+    },
 
   async runTransaction(callback) {
     const escrituras = [];
@@ -176,6 +212,7 @@ Object.defineProperty(admin, "messaging", {
 const {
   enviarComunicado,
   obtenerComunicadoConductor,
+  listarComunicadosConductor,
 } = require("./comunicados");
 
 // ======================================================
@@ -968,4 +1005,297 @@ test("40 - Entregar únicamente campos autorizados", async () => {
     Object.keys(resultado).sort(),
     camposPermitidos.sort()
   );
+});
+
+// ======================================================
+// PRUEBAS DE BANDEJA DE COMUNICADOS
+// ======================================================
+
+async function consultarBandeja(
+  conductorId = "conductor-prueba",
+  datos = {}
+) {
+  return listarComunicadosConductor.run({
+    auth: {
+      uid: conductorId,
+    },
+    data: datos,
+  });
+}
+
+test("41 - Rechazar bandeja sin autenticación", async () => {
+  prepararEntorno();
+
+  await assert.rejects(
+    listarComunicadosConductor.run({
+      data: {},
+    }),
+    { code: "unauthenticated" }
+  );
+});
+
+test("42 - Rechazar conductores no autorizados", async () => {
+  prepararEntorno();
+
+  await assert.rejects(
+    consultarBandeja("no-existe"),
+    { code: "permission-denied" }
+  );
+
+  documentos.set("Drivers/conductor-prueba", {
+    Verificacion_Status: "registrado",
+  });
+
+  await assert.rejects(
+    consultarBandeja(),
+    { code: "permission-denied" }
+  );
+
+  documentos.set("Drivers/conductor-prueba", {
+    Verificacion_Status: "activado",
+    "38_Esta_bloqueado": true,
+  });
+
+  await assert.rejects(
+    consultarBandeja(),
+    { code: "permission-denied" }
+  );
+});
+
+test("43 - Devolver bandeja vacía correctamente", async () => {
+  prepararEntorno();
+
+  const resultado = await consultarBandeja();
+
+  assert.deepEqual(resultado, {
+    comunicados: [],
+    total: 0,
+    total_sin_leer: 0,
+  });
+});
+
+test("44 - Consultar exclusivamente comunicados propios", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  documentos.set("Drivers/otro-conductor", {
+    Verificacion_Status: "activado",
+    token: "otro-token",
+  });
+
+  const otro = await ejecutar({
+    conductor_id: "otro-conductor",
+    operacion_id: "09876543210987654321",
+  });
+
+  const resultado = await consultarBandeja();
+
+  assert.equal(resultado.total, 1);
+  assert.equal(resultado.total_sin_leer, 1);
+
+  assert.equal(
+    resultado.comunicados[0].comunicado_id,
+    id
+  );
+
+  const resultadoOtro = await consultarBandeja(
+    "otro-conductor",
+    {
+      conductor_id: "conductor-prueba",
+    }
+  );
+
+  assert.equal(resultadoOtro.total, 1);
+
+  assert.equal(
+    resultadoOtro.comunicados[0].comunicado_id,
+    otro.comunicadoId
+  );
+});
+
+test("45 - Ordenar comunicados y contar pendientes", async () => {
+  prepararEntorno();
+
+  const primero = await ejecutar();
+
+  const segundo = await ejecutar({
+    operacion_id: "09876543210987654321",
+  });
+
+  const rutaPrimero =
+    `comunicados/${primero.comunicadoId}`;
+
+  const rutaSegundo =
+    `comunicados/${segundo.comunicadoId}`;
+
+  documentos.set(rutaPrimero, {
+    ...documentos.get(rutaPrimero),
+    creado_en: Timestamp.fromMillis(1000),
+  });
+
+  documentos.set(rutaSegundo, {
+    ...documentos.get(rutaSegundo),
+    creado_en: Timestamp.fromMillis(2000),
+  });
+
+  const rutaDestinatario =
+    `comunicados_destinatarios/${primero.comunicadoId}_conductor-prueba`;
+
+  documentos.set(rutaDestinatario, {
+    ...documentos.get(rutaDestinatario),
+    leido: true,
+    leido_en: Timestamp.fromMillis(3000),
+  });
+
+  const resultado = await consultarBandeja();
+
+  assert.equal(resultado.total, 2);
+  assert.equal(resultado.total_sin_leer, 1);
+
+  assert.equal(
+    resultado.comunicados[0].comunicado_id,
+    segundo.comunicadoId
+  );
+
+  assert.equal(
+    resultado.comunicados[0].leido,
+    false
+  );
+
+  assert.equal(
+    resultado.comunicados[1].comunicado_id,
+    primero.comunicadoId
+  );
+
+  assert.equal(
+    resultado.comunicados[1].leido,
+    true
+  );
+});
+
+test("46 - Mostrar comunicados sin token o con envío fallido", async () => {
+  prepararEntorno("Master", true, null);
+
+  const primero = await ejecutar();
+
+  assert.equal(primero.estado_envio, "sin_token");
+
+  documentos.set("Drivers/conductor-prueba", {
+    Verificacion_Status: "activado",
+    token: "token-prueba",
+  });
+
+  errorFCM = new Error("Token inválido");
+
+  errorFCM.code =
+    "messaging/registration-token-not-registered";
+
+  const segundo = await ejecutar({
+    operacion_id: "09876543210987654321",
+  });
+
+  assert.equal(segundo.estado_envio, "fallido");
+
+  const resultado = await consultarBandeja();
+
+  assert.equal(resultado.total, 2);
+  assert.equal(resultado.total_sin_leer, 2);
+
+  assert.deepEqual(
+    resultado.comunicados
+      .map((comunicado) => comunicado.comunicado_id)
+      .sort(),
+    [
+      primero.comunicadoId,
+      segundo.comunicadoId,
+    ].sort()
+  );
+});
+
+test("47 - Consultar bandeja sin escrituras ni datos administrativos", async () => {
+  await prepararComunicadoConsulta();
+
+  const estadoAnterior = JSON.stringify(
+    [...documentos.entries()]
+  );
+
+  const enviosAnteriores = enviosFCM;
+
+  const resultado = await consultarBandeja();
+
+  assert.equal(resultado.total, 1);
+
+  assert.deepEqual(
+    Object.keys(resultado.comunicados[0]).sort(),
+    [
+      "comunicado_id",
+      "titulo",
+      "mensaje_corto",
+      "creado_en",
+      "leido",
+    ].sort()
+  );
+
+  assert.equal(
+    JSON.stringify([...documentos.entries()]),
+    estadoAnterior
+  );
+
+  assert.equal(enviosFCM, enviosAnteriores);
+});
+
+test("48 - Mostrar únicamente comunicados masivos disponibles", async () => {
+  prepararEntorno();
+
+  const id = "a".repeat(64);
+
+  const rutaComunicado = `comunicados/${id}`;
+
+  const rutaDestinatario =
+    `comunicados_destinatarios/${id}_conductor-prueba`;
+
+  documentos.set(rutaComunicado, {
+    titulo: "Comunicado masivo",
+    mensaje_corto: "Información importante",
+    creado_en: Timestamp.fromMillis(1000),
+    tipo_envio: "masivo",
+    estado: "preparando",
+    total_destinatarios: 2,
+    total_asignados: 1,
+  });
+
+  documentos.set(rutaDestinatario, {
+    comunicado_id: id,
+    conductor_id: "conductor-prueba",
+    estado_envio: "pendiente",
+    leido: false,
+  });
+
+  const incompleto = await consultarBandeja();
+
+  assert.equal(incompleto.total, 0);
+
+  documentos.set(rutaComunicado, {
+    ...documentos.get(rutaComunicado),
+    estado: "procesado",
+    total_asignados: 2,
+  });
+
+  const disponible = await consultarBandeja();
+
+  assert.equal(disponible.total, 1);
+  assert.equal(disponible.total_sin_leer, 1);
+
+  assert.equal(
+    disponible.comunicados[0].comunicado_id,
+    id
+  );
+
+  documentos.set(rutaDestinatario, {
+    ...documentos.get(rutaDestinatario),
+    estado_envio: "no_elegible",
+  });
+
+  const excluido = await consultarBandeja();
+
+  assert.equal(excluido.total, 0);
 });
