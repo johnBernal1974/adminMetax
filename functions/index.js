@@ -2008,3 +2008,11 @@ exports.listarComunicadosConductor =
  exports.previsualizarDestinatariosComunicados =
    require("./comunicaciones/categorias")
      .previsualizarDestinatariosComunicados;
+
+ exports.listarHistorialComunicados =
+   require("./comunicaciones/comunicados")
+     .listarHistorialComunicados;
+
+ exports.obtenerDetalleComunicadoAdmin =
+   require("./comunicaciones/comunicados")
+     .obtenerDetalleComunicadoAdmin;

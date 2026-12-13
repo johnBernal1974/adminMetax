@@ -23,6 +23,43 @@ function crearReferencia(ruta) {
       return crearReferencia(`${ruta}/${id}`);
     },
 
+        orderBy(campo, direccion) {
+          return {
+            limit(cantidad) {
+              return {
+                async get() {
+                  const docs = [...documentos.entries()]
+                    .filter(([path, datos]) =>
+                      path.startsWith(`${ruta}/`) &&
+                      path.split("/").length ===
+                        ruta.split("/").length + 1 &&
+                      datos[campo] !== undefined
+                    )
+                    .sort((a, b) => {
+                      const diferencia =
+                        a[1][campo].toMillis() -
+                        b[1][campo].toMillis();
+
+                      return direccion === "desc"
+                        ? -diferencia
+                        : diferencia;
+                    })
+                    .slice(0, cantidad)
+                    .map(([path]) =>
+                      obtenerDocumento(crearReferencia(path))
+                    );
+
+                  return {
+                    docs,
+                    empty: docs.length === 0,
+                    size: docs.length,
+                  };
+                },
+              };
+            },
+          };
+        },
+
         where(campo, operador, valor) {
           assert.equal(operador, "==");
 
@@ -236,6 +273,8 @@ const {
   obtenerComunicadoConductor,
   listarComunicadosConductor,
   confirmarComunicadoConductor,
+  listarHistorialComunicados,
+  obtenerDetalleComunicadoAdmin,
 } = require("./comunicados");
 
 // ======================================================
@@ -1685,4 +1724,288 @@ test("62 - Rechazar destinatario no elegible", async () => {
 
   assert.equal(destinatario.leido, false);
   assert.equal(comunicado.total_leidos, 0);
+});
+
+// ======================================================
+// PRUEBAS DE HISTORIAL Y DETALLE ADMINISTRATIVO
+// ======================================================
+
+async function consultarHistorialAdmin() {
+  return listarHistorialComunicados.run({
+    auth: { uid: "operador-prueba" },
+    data: {},
+  });
+}
+
+async function consultarDetalleAdmin(id) {
+  return obtenerDetalleComunicadoAdmin.run({
+    auth: { uid: "operador-prueba" },
+    data: { comunicado_id: id },
+  });
+}
+
+test("63 - Rechazar consultas administrativas sin autenticación", async () => {
+  prepararEntorno();
+
+  for (const funcion of [
+    listarHistorialComunicados,
+    obtenerDetalleComunicadoAdmin,
+  ]) {
+    await assert.rejects(
+      funcion.run({ data: {} }),
+      { code: "unauthenticated" }
+    );
+  }
+});
+
+test("64 - Rechazar operadores no autorizados", async () => {
+  for (const [rol, activo] of [
+    ["Master", false],
+    ["contador", true],
+    ["adminRecargas", true],
+    ["desconocido", true],
+  ]) {
+    prepararEntorno(rol, activo);
+
+    await assert.rejects(
+      consultarHistorialAdmin(),
+      { code: "permission-denied" }
+    );
+
+    await assert.rejects(
+      consultarDetalleAdmin("a".repeat(64)),
+      { code: "permission-denied" }
+    );
+  }
+
+  documentos.delete("Operadores/operador-prueba");
+
+  await assert.rejects(
+    consultarHistorialAdmin(),
+    { code: "permission-denied" }
+  );
+
+  await assert.rejects(
+    consultarDetalleAdmin("a".repeat(64)),
+    { code: "permission-denied" }
+  );
+});
+
+test("65 - Permitir historial completo a los cuatro roles", async () => {
+  for (const rol of [
+    "Master",
+    "operadorFull",
+    "operador1",
+    "operador2",
+  ]) {
+    const id = await prepararComunicadoConsulta();
+
+    const ruta = `comunicados/${id}`;
+
+    documentos.set(ruta, {
+      ...documentos.get(ruta),
+      creado_por: "otro-operador",
+    });
+
+    documentos.set("Operadores/operador-prueba", {
+      activo: true,
+      "20_Rol": rol,
+    });
+
+    const historial = await consultarHistorialAdmin();
+    const detalle = await consultarDetalleAdmin(id);
+
+    assert.equal(historial.comunicados.length, 1);
+    assert.equal(historial.comunicados[0].comunicado_id, id);
+    assert.equal(detalle.comunicado.comunicado_id, id);
+  }
+});
+
+test("66 - Devolver historial vacío", async () => {
+  prepararEntorno();
+
+  const resultado = await consultarHistorialAdmin();
+
+  assert.deepEqual(resultado, {
+    comunicados: [],
+  });
+});
+
+test("67 - Ordenar historial y limitar a 50 comunicados", async () => {
+  prepararEntorno();
+
+  for (let i = 1; i <= 55; i++) {
+    const id = i.toString(16).padStart(64, "0");
+
+    documentos.set(`comunicados/${id}`, {
+      titulo: `Comunicado ${i}`,
+      mensaje_corto: "Prueba",
+      tipo_envio: "individual",
+      estado: "procesado",
+      creado_en: Timestamp.fromMillis(i * 1000),
+      total_destinatarios: 1,
+    });
+  }
+
+  const resultado = await consultarHistorialAdmin();
+
+  assert.equal(resultado.comunicados.length, 50);
+  assert.equal(resultado.comunicados[0].titulo, "Comunicado 55");
+  assert.equal(resultado.comunicados[49].titulo, "Comunicado 6");
+});
+
+test("68 - Mostrar estadísticas de recepción y lectura", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const antes = await consultarHistorialAdmin();
+
+  assert.equal(antes.comunicados[0].total_destinatarios, 1);
+  assert.equal(antes.comunicados[0].total_recibidos, 0);
+  assert.equal(antes.comunicados[0].total_sin_confirmar, 1);
+  assert.equal(antes.comunicados[0].total_leidos, 0);
+
+  await confirmarComunicado(id);
+
+  const recibido = await consultarHistorialAdmin();
+
+  assert.equal(recibido.comunicados[0].total_recibidos, 1);
+  assert.equal(recibido.comunicados[0].total_sin_confirmar, 0);
+  assert.equal(recibido.comunicados[0].total_leidos, 0);
+
+  await confirmarComunicado(id, "lectura");
+
+  const leido = await consultarHistorialAdmin();
+
+  assert.equal(leido.comunicados[0].total_recibidos, 1);
+  assert.equal(leido.comunicados[0].total_leidos, 1);
+});
+
+test("69 - Rechazar detalle inválido o inexistente", async () => {
+  prepararEntorno();
+
+  await assert.rejects(
+    consultarDetalleAdmin("incorrecto"),
+    { code: "invalid-argument" }
+  );
+
+  await assert.rejects(
+    consultarDetalleAdmin("a".repeat(64)),
+    { code: "not-found" }
+  );
+});
+
+test("70 - Mostrar conductor y fechas de confirmación", async () => {
+  const id = await prepararComunicadoConsulta({
+    "01_Nombres": "Juan",
+    "02_Apellidos": "Prueba",
+    vehiculoActivoId: "ABC123",
+  });
+
+  await confirmarComunicado(id, "lectura");
+
+  const resultado = await consultarDetalleAdmin(id);
+
+  assert.equal(resultado.destinatarios.length, 1);
+
+  const conductor = resultado.destinatarios[0];
+
+  assert.equal(conductor.nombre, "Juan Prueba");
+  assert.equal(conductor.placa, "ABC123");
+  assert.equal(conductor.estado_envio, "enviado_fcm");
+  assert.equal(conductor.recibido, true);
+  assert.equal(conductor.leido, true);
+  assert.equal(typeof conductor.recibido_en, "number");
+  assert.equal(typeof conductor.leido_en, "number");
+});
+
+test("71 - Mostrar estados de destinatarios de un comunicado masivo", async () => {
+  prepararEntorno();
+
+  const id = "a".repeat(64);
+
+  documentos.set(`comunicados/${id}`, {
+    titulo: "Comunicado masivo",
+    mensaje_corto: "Prueba",
+    contenido: "Contenido de prueba",
+    tipo_envio: "masivo",
+    estado: "procesado",
+    total_destinatarios: 3,
+    total_recibidos: 2,
+    total_leidos: 1,
+    creado_en: Timestamp.fromMillis(1000),
+  });
+
+  const estados = [
+    {
+      conductor_id: "conductor-1",
+      estado_envio: "enviado_fcm",
+      recibido: true,
+      leido: true,
+    },
+    {
+      conductor_id: "conductor-2",
+      estado_envio: "sin_token",
+      recibido: true,
+      leido: false,
+    },
+    {
+      conductor_id: "conductor-3",
+      estado_envio: "fallido",
+      recibido: false,
+      leido: false,
+    },
+  ];
+
+  for (const estado of estados) {
+    documentos.set(
+      `comunicados_destinatarios/${id}_${estado.conductor_id}`,
+      {
+        comunicado_id: id,
+        ...estado,
+      }
+    );
+  }
+
+  const resultado = await consultarDetalleAdmin(id);
+
+  assert.equal(resultado.destinatarios.length, 3);
+
+  assert.equal(
+    resultado.destinatarios.filter(d => d.recibido).length,
+    2
+  );
+
+  assert.equal(
+    resultado.destinatarios.filter(d => d.leido).length,
+    1
+  );
+
+  assert.equal(
+    resultado.destinatarios.filter(d => !d.recibido).length,
+    1
+  );
+
+  assert.equal(
+    resultado.destinatarios.find(
+      d => d.conductor_id === "conductor-2"
+    ).estado_envio,
+    "sin_token"
+  );
+});
+
+test("72 - Consultar historial y detalle sin escrituras ni envíos", async () => {
+  const id = await prepararComunicadoConsulta();
+
+  const anterior = JSON.stringify([...documentos.entries()]);
+  const enviosAnteriores = enviosFCM;
+
+  await consultarHistorialAdmin();
+  await consultarDetalleAdmin(id);
+
+  assert.equal(
+    JSON.stringify([...documentos.entries()]),
+    anterior
+  );
+
+  assert.equal(enviosFCM, enviosAnteriores);
 });

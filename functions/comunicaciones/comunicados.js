@@ -1453,3 +1453,217 @@ exports.confirmarComunicadoConductor = onCall(
     }
   }
 );
+
+// ======================================================
+// HISTORIAL DE COMUNICADOS PARA ADMINISTRADOR
+// ======================================================
+
+exports.listarHistorialComunicados = onCall(
+  { region: "us-central1" },
+  async (request) => {
+    await verificarPermisoComunicados(request, "individual");
+
+    try {
+      const snapshot = await admin.firestore()
+        .collection("comunicados")
+        .orderBy("creado_en", "desc")
+        .limit(50)
+        .get();
+
+      const comunicados = snapshot.docs.map((doc) => {
+        const datos = doc.data();
+
+        const total = datos.total_destinatarios ?? 0;
+        const recibidos = datos.total_recibidos ?? 0;
+        const leidos = datos.total_leidos ?? 0;
+
+        return {
+          comunicado_id: doc.id,
+          titulo: datos.titulo,
+          mensaje_corto: datos.mensaje_corto,
+          tipo_envio: datos.tipo_envio,
+          segmento: datos.segmento ?? null,
+          estado: datos.estado,
+          creado_por_nombre: datos.creado_por_nombre ?? "",
+          creado_en: datos.creado_en?.toMillis() ?? null,
+
+          total_destinatarios: total,
+          total_recibidos: recibidos,
+          total_sin_confirmar: Math.max(0, total - recibidos),
+          total_leidos: leidos,
+
+          total_enviados_fcm: datos.total_enviados_fcm ?? 0,
+          total_fallidos: datos.total_fallidos ?? 0,
+          total_sin_token: datos.total_sin_token ?? 0,
+          total_inciertos: datos.total_inciertos ?? 0,
+          total_no_elegibles: datos.total_no_elegibles ?? 0,
+        };
+      });
+
+      console.info("[COMUNICADOS][HISTORIAL] Consulta completada", {
+        total: comunicados.length,
+      });
+
+      return { comunicados };
+
+    } catch (error) {
+      console.error("[COMUNICADOS][HISTORIAL] Error", {
+        codigo: error.code || "desconocido",
+      });
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible consultar el historial."
+      );
+    }
+  }
+);
+
+// ======================================================
+// CONSULTAR DETALLE DE COMUNICADO PARA ADMINISTRADOR
+// ======================================================
+
+exports.obtenerDetalleComunicadoAdmin = onCall(
+  { region: "us-central1" },
+  async (request) => {
+    await verificarPermisoComunicados(request, "individual");
+
+    const comunicadoId = request.data?.comunicado_id;
+
+    if (
+      typeof comunicadoId !== "string" ||
+      !/^[a-f0-9]{64}$/.test(comunicadoId)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Identificador de comunicado no válido."
+      );
+    }
+
+    try {
+      const db = admin.firestore();
+
+      const documento = await db
+        .collection("comunicados")
+        .doc(comunicadoId)
+        .get();
+
+      if (!documento.exists) {
+        throw new HttpsError(
+          "not-found",
+          "El comunicado no existe."
+        );
+      }
+
+      const comunicado = documento.data();
+
+      const snapshot = await db
+        .collection("comunicados_destinatarios")
+        .where("comunicado_id", "==", comunicadoId)
+        .get();
+
+      const ids = [...new Set(
+        snapshot.docs
+          .map((doc) => doc.data().conductor_id)
+          .filter((id) =>
+            typeof id === "string" &&
+            id.length > 0 &&
+            !id.includes("/")
+          )
+      )];
+
+      const conductores = new Map();
+
+      for (let i = 0; i < ids.length; i += 100) {
+        const referencias = ids
+          .slice(i, i + 100)
+          .map((id) => db.collection("Drivers").doc(id));
+
+        const documentos = await db.getAll(
+          ...referencias,
+          {
+            fieldMask: [
+              "01_Nombres",
+              "02_Apellidos",
+              "vehiculoActivoId",
+            ],
+          }
+        );
+
+        for (const doc of documentos) {
+          if (doc.exists) {
+            conductores.set(doc.id, doc.data());
+          }
+        }
+      }
+
+      const destinatarios = snapshot.docs.map((doc) => {
+        const datos = doc.data();
+
+        const conductor =
+          conductores.get(datos.conductor_id) ?? {};
+
+        const nombre = (
+          `${conductor["01_Nombres"] || ""} ` +
+          `${conductor["02_Apellidos"] || ""}`
+        ).trim();
+
+        const leido = datos.leido === true;
+        const recibido = datos.recibido === true || leido;
+
+        return {
+          conductor_id: datos.conductor_id,
+          nombre: nombre || "Conductor sin información",
+          placa: conductor.vehiculoActivoId ?? "",
+          estado_envio: datos.estado_envio ?? "pendiente",
+
+          recibido,
+          recibido_en: datos.recibido_en?.toMillis() ?? null,
+
+          leido,
+          leido_en: datos.leido_en?.toMillis() ?? null,
+        };
+      });
+
+      destinatarios.sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, "es")
+      );
+
+      console.info("[COMUNICADOS][DETALLE_ADMIN] Consulta completada", {
+        comunicadoId,
+        total: destinatarios.length,
+      });
+
+      return {
+        comunicado: {
+          comunicado_id: documento.id,
+          titulo: comunicado.titulo,
+          mensaje_corto: comunicado.mensaje_corto,
+          contenido: comunicado.contenido,
+          tipo_envio: comunicado.tipo_envio,
+          segmento: comunicado.segmento ?? null,
+          estado: comunicado.estado,
+          accion: comunicado.accion ?? "ninguna",
+          creado_por_nombre: comunicado.creado_por_nombre ?? "",
+          creado_en: comunicado.creado_en?.toMillis() ?? null,
+          total_destinatarios: comunicado.total_destinatarios ?? 0,
+          total_recibidos: comunicado.total_recibidos ?? 0,
+          total_leidos: comunicado.total_leidos ?? 0,
+        },
+        destinatarios,
+      };
+
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+
+      console.error("[COMUNICADOS][DETALLE_ADMIN] Error", {
+        codigo: error.code || "desconocido",
+      });
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible consultar el detalle del comunicado."
+      );
+    }
+  }
+);
