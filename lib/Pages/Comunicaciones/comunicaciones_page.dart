@@ -7,7 +7,7 @@ import '../../common/main_layout.dart';
 import 'package:provider/provider.dart';
 import '../../providers/operador_provider.dart';
 import 'categorias_comunicados_page.dart';
-
+import 'historial_comunicados_page.dart';
 
 class ComunicacionesPage extends StatefulWidget {
   const ComunicacionesPage({super.key});
@@ -1850,6 +1850,12 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
     final puedeGestionarCategorias =
         rol == 'Master' || rol == 'operadorFull';
 
+    final puedeVerHistorial =
+        rol == 'Master' ||
+            rol == 'operadorFull' ||
+            rol == 'operador1' ||
+            rol == 'operador2';
+
     return MainLayout(
       pageTitle: 'Comunicaciones',
       content: LayoutBuilder(
@@ -1884,6 +1890,21 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                         ),
                       ],
                     ),
+                    if (puedeVerHistorial)
+                        OutlinedButton.icon(
+                          onPressed: _formularioBloqueado
+                              ? null
+                              : () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                const HistorialComunicadosPage(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.history),
+                          label: const Text('Historial de comunicados'),
+                        ),
                     if (puedeGestionarCategorias)
                       OutlinedButton.icon(
                         onPressed: _formularioBloqueado
