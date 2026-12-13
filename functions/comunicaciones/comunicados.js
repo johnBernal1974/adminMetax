@@ -1179,18 +1179,20 @@ exports.listarComunicadosConductor = onCall(
             continue;
           }
 
-          comunicados.push({
-            comunicado_id: doc.id,
+                    comunicados.push({
+                      comunicado_id: doc.id,
 
-            titulo: comunicado.titulo,
+                      titulo: comunicado.titulo,
 
-            mensaje_corto: comunicado.mensaje_corto,
+                      mensaje_corto: comunicado.mensaje_corto,
 
-            creado_en:
-              comunicado.creado_en?.toMillis() ?? null,
+                      creado_en:
+                        comunicado.creado_en?.toMillis() ?? null,
 
-            leido: destinatario.leido === true,
-          });
+                      recibido: destinatario.recibido === true,
+
+                      leido: destinatario.leido === true,
+                    });
         }
       }
 

@@ -1247,16 +1247,17 @@ test("47 - Consultar bandeja sin escrituras ni datos administrativos", async () 
 
   assert.equal(resultado.total, 1);
 
-  assert.deepEqual(
-    Object.keys(resultado.comunicados[0]).sort(),
-    [
-      "comunicado_id",
-      "titulo",
-      "mensaje_corto",
-      "creado_en",
-      "leido",
-    ].sort()
-  );
+    assert.deepEqual(
+      Object.keys(resultado.comunicados[0]).sort(),
+      [
+        "comunicado_id",
+        "titulo",
+        "mensaje_corto",
+        "creado_en",
+        "recibido",
+        "leido",
+      ].sort()
+    );
 
   assert.equal(
     JSON.stringify([...documentos.entries()]),
