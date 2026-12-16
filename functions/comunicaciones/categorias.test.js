@@ -52,6 +52,7 @@ function obtenerDocumento(ref, campos) {
 
   return {
     id: ref.id,
+    ref,
     exists: documentos.has(ref.path),
 
     data() {
@@ -68,6 +69,20 @@ function crearReferencia(ruta) {
   return {
     path: ruta,
     id: ruta.split("/").pop(),
+
+    get parent() {
+      const partes = ruta.split("/");
+
+      return {
+        parent: partes.length > 2
+          ? crearReferencia(partes.slice(0, -2).join("/"))
+          : null,
+      };
+    },
+
+    collection(nombre) {
+      return crearConsulta(`${ruta}/${nombre}`);
+    },
 
     doc(id) {
       return crearReferencia(`${ruta}/${id}`);
@@ -1353,6 +1368,150 @@ test("41 - No clasificar una suscripcion malformada como inexistente o vencida",
       ),
       false,
       `Una suscripcion malformada no debe coincidir con ${estado}`
+    );
+  }
+});
+
+test("42 - VIP incluye modelos desde 2020", async () => {
+
+  prepararEntorno();
+
+  for (const [id, modelo] of [
+    ["a", "2019"],
+    ["b", "2020"],
+    ["e", "2026"],
+    ["c", "2026"],
+    ["d", "2026"],
+    ["f", "2026"],
+  ]) {
+    documentos.get(`Drivers/${id}`).vehiculoActivoId = "ACTIVO";
+
+    documentos.set(`Drivers/${id}/vehiculos/ACTIVO`, {
+      "17_Modelo": modelo,
+    });
+  }
+
+  const resultado = await evaluar(categoriaDinamica({
+    condiciones: [
+      condicion("modelo_vehiculo_activo", "mayor_igual", 2020),
+    ],
+  }));
+
+  assert.deepEqual(idsResultado(resultado), ["b", "e"]);
+  assert.equal(resultado.resumen.total_destinatarios, 2);
+  assert.equal(resultado.resumen.total_sin_token, 1);
+
+  // Cinco conductores activados y tres vehículos elegibles.
+  assert.equal(lecturasDrivers, 8);
+  assert.deepEqual(camposConsultados, ["17_Modelo"]);
+});
+
+test("43 - VIP excluye vehículos inexistentes y modelos inválidos", async () => {
+
+  prepararEntorno();
+
+  documentos.get("Drivers/a").vehiculoActivoId = "INEXISTENTE";
+  documentos.get("Drivers/b").vehiculoActivoId = "INVALIDO";
+  documentos.get("Drivers/e").vehiculoActivoId = "SIN-MODELO";
+
+  documentos.set("Drivers/b/vehiculos/INVALIDO", {
+    "17_Modelo": "2026abc",
+  });
+
+  documentos.set("Drivers/e/vehiculos/SIN-MODELO", {});
+
+  agregarConductor("sin-vehiculo");
+
+  agregarConductor("ruta-invalida", {
+    vehiculoActivoId: "../vehiculo",
+  });
+
+  const resultado = await evaluar(categoriaDinamica({
+    condiciones: [
+      condicion("modelo_vehiculo_activo", "mayor_igual", 2020),
+    ],
+  }));
+
+  assert.deepEqual(idsResultado(resultado), []);
+});
+
+test("44 - VIP evalúa exclusivamente el vehículo activo", async () => {
+
+  prepararEntorno();
+
+  documentos.get("Drivers/a").vehiculoActivoId = "ANTIGUO";
+
+  documentos.set("Drivers/a/vehiculos/ANTIGUO", {
+    "17_Modelo": "2019",
+  });
+
+  documentos.set("Drivers/a/vehiculos/NUEVO", {
+    "17_Modelo": "2026",
+  });
+
+  const { categoriaId } = await crear(categoriaDinamica({
+    nombre: "Meta X VIP",
+    condiciones: [
+      condicion("modelo_vehiculo_activo", "mayor_igual", 2020),
+    ],
+  }));
+
+  const primero = await previsualizar({
+    tipo: "guardada",
+    categoriaId,
+  });
+
+  assert.equal(primero.total_destinatarios, 0);
+
+  documentos.get("Drivers/a").vehiculoActivoId = "NUEVO";
+
+  const segundo = await previsualizar({
+    tipo: "guardada",
+    categoriaId,
+  });
+
+  assert.equal(segundo.total_destinatarios, 1);
+
+  const categoria = await obtenerCategoriaGuardada(categoriaId);
+  const resultado = await calcularDestinatariosCategoria(categoria);
+
+  assert.deepEqual(idsResultado(resultado), ["a"]);
+});
+
+test("45 - Categorías anteriores no consultan vehículos", async () => {
+
+  prepararEntorno();
+
+  documentos.get("Drivers/a").vehiculoActivoId = "ACTIVO";
+
+  documentos.set("Drivers/a/vehiculos/ACTIVO", {
+    "17_Modelo": "2026",
+  });
+
+  const resultado = await evaluar(categoriaDinamica());
+
+  assert.deepEqual(idsResultado(resultado), ["a", "e"]);
+  assert.equal(consultasDrivers, 1);
+  assert.equal(lecturasDrivers, 5);
+  assert.equal(camposConsultados.includes("vehiculoActivoId"), false);
+});
+
+test("46 - VIP rechaza condiciones inválidas", async () => {
+
+  prepararEntorno();
+
+  for (const filtro of [
+    condicion("modelo_vehiculo_activo", "mayor_igual", "2020"),
+    condicion("modelo_vehiculo_activo", "mayor_igual", 2020.5),
+    condicion("modelo_vehiculo_activo", "mayor_igual", -2020),
+    condicion("modelo_vehiculo_activo", "entre", 2020),
+  ]) {
+
+    await assert.rejects(
+      crear(categoriaDinamica({
+        condiciones: [filtro],
+      })),
+      { code: "invalid-argument" }
     );
   }
 });

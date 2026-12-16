@@ -136,6 +136,12 @@ const FILTROS_AUTORIZADOS = Object.freeze({
     operadores: ["igual"],
   },
 
+  modelo_vehiculo_activo: {
+    campo: "vehiculoActivoId",
+    tipo: "entero",
+    operadores: OPERADORES_NUMERICOS,
+  },
+
   vehiculo_asignado: {
     campo: "vehiculoActivoId",
     tipo: "existencia",
@@ -808,6 +814,14 @@ function cumpleCondicionCategoria(
     );
   }
 
+  if (campo === "modelo_vehiculo_activo") {
+    return compararNumeroCategoria(
+      contexto.modeloVehiculoActivo,
+      operador,
+      valor
+    );
+  }
+
   const actual = obtenerCampoConductor(
     conductor,
     filtro.campo
@@ -1132,6 +1146,82 @@ async function calcularDestinatariosCategoria(categoria) {
     documentos = consulta.docs;
   }
 
+  const modelosVehiculos = new Map();
+
+  const requiereModeloVehiculo =
+    categoria.tipo === "dinamica" &&
+    categoria.condiciones.some(
+      condicion => condicion.campo === "modelo_vehiculo_activo"
+    );
+
+  if (requiereModeloVehiculo) {
+
+    const referencias = [];
+
+    for (const documento of documentos) {
+
+      if (!documento.exists) continue;
+
+      const conductor = documento.data();
+
+      if (!conductorElegibleParaEnvioMasivo(conductor)) {
+        continue;
+      }
+
+      const vehiculoId = conductor.vehiculoActivoId;
+
+      if (
+        typeof vehiculoId !== "string" ||
+        !vehiculoId.trim() ||
+        vehiculoId !== vehiculoId.trim() ||
+        vehiculoId.includes("/") ||
+        vehiculoId === "." ||
+        vehiculoId === ".."
+      ) {
+        continue;
+      }
+
+      referencias.push(
+        documento.ref.collection("vehiculos").doc(vehiculoId)
+      );
+    }
+
+    for (let i = 0; i < referencias.length; i += 200) {
+
+      const lote = await db.getAll(
+        ...referencias.slice(i, i + 200),
+        { fieldMask: ["17_Modelo"] }
+      );
+
+      for (const vehiculo of lote) {
+
+        if (!vehiculo.exists) continue;
+
+        const modelo = vehiculo.data()["17_Modelo"];
+
+        if (
+          typeof modelo !== "string" ||
+          !/^\d{4}$/.test(modelo.trim())
+        ) {
+          continue;
+        }
+
+        modelosVehiculos.set(
+          vehiculo.ref.parent.parent.id,
+          Number(modelo.trim())
+        );
+      }
+    }
+
+    console.log(
+      "[CATEGORIAS][VEHICULOS] Modelos consultados",
+      {
+        consultados: referencias.length,
+        validos: modelosVehiculos.size,
+      }
+    );
+  }
+
   const destinatarios = [];
 
   let excluidosNoElegibles = 0;
@@ -1169,7 +1259,10 @@ async function calcularDestinatariosCategoria(categoria) {
       cumple = cumpleCategoriaDinamica(
         conductor,
         categoria,
-        contexto
+        {
+          ...contexto,
+          modeloVehiculoActivo: modelosVehiculos.get(documento.id),
+        }
       );
     }
 

@@ -77,6 +77,7 @@ class _CategoriaComunicadoFormState
     'promocion_utilizada': 'Promoción utilizada',
     'prueba_utilizada': 'Prueba utilizada',
     'vehiculo_asignado': 'Vehículo asignado',
+    'modelo_vehiculo_activo': 'Modelo del vehículo activo',
   };
 
   static const _operadores = <String, String>{
@@ -117,6 +118,7 @@ class _CategoriaComunicadoFormState
     'app_build_number',
     'numero_cancelaciones',
     'escuadron',
+    'modelo_vehiculo_activo',
   };
 
   static const _numericos = {
@@ -125,6 +127,7 @@ class _CategoriaComunicadoFormState
     'numero_viajes',
     'app_build_number',
     'numero_cancelaciones',
+    'modelo_vehiculo_activo',
   };
 
   static const _textos = {
