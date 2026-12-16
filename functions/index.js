@@ -1965,3 +1965,54 @@ exports.consultarSoporteGasto = onCall(
     }
   }
 );
+
+// ======================================================
+// SISTEMA DE COMUNICACIONES META X
+// ======================================================
+
+exports.enviarComunicado =
+  require("./comunicaciones/comunicados").enviarComunicado;
+
+exports.obtenerComunicadoConductor =
+  require("./comunicaciones/comunicados")
+    .obtenerComunicadoConductor;
+
+exports.listarComunicadosConductor =
+  require("./comunicaciones/comunicados")
+    .listarComunicadosConductor;
+
+ exports.confirmarComunicadoConductor =
+   require("./comunicaciones/comunicados")
+     .confirmarComunicadoConductor;
+
+ // ======================================================
+ // CATEGORÍAS DE COMUNICACIONES META X
+ // ======================================================
+
+ exports.crearCategoriaComunicados =
+   require("./comunicaciones/categorias")
+     .crearCategoriaComunicados;
+
+ exports.editarCategoriaComunicados =
+   require("./comunicaciones/categorias")
+     .editarCategoriaComunicados;
+
+ exports.listarCategoriasComunicados =
+   require("./comunicaciones/categorias")
+     .listarCategoriasComunicados;
+
+ exports.cambiarEstadoCategoriaComunicados =
+   require("./comunicaciones/categorias")
+     .cambiarEstadoCategoriaComunicados;
+
+ exports.previsualizarDestinatariosComunicados =
+   require("./comunicaciones/categorias")
+     .previsualizarDestinatariosComunicados;
+
+ exports.listarHistorialComunicados =
+   require("./comunicaciones/comunicados")
+     .listarHistorialComunicados;
+
+ exports.obtenerDetalleComunicadoAdmin =
+   require("./comunicaciones/comunicados")
+     .obtenerDetalleComunicadoAdmin;
