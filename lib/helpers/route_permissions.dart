@@ -59,6 +59,9 @@ class RoutePermissions {
     // 🔥 WhatsApp MetaX
     'whatsapp_metax_page': {'operadorFull', 'operador1'},
     'panel_operadora_page': {'operador2', 'operadorFull'},
+
+    // Meta X VIP
+    'meta_x_vip_page': {'operadorFull'},
   };
 
   static bool canRoleAccess(

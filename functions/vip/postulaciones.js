@@ -534,3 +534,506 @@ exports.consultarPostulacionVip = onCall(
     };
   }
 );
+
+// ======================================================
+// AUTORIZACIÓN ADMINISTRATIVA META X VIP
+// ======================================================
+
+async function verificarPermisoVip(request) {
+  if (!request.auth) {
+    throw new HttpsError(
+      "unauthenticated",
+      "Debes iniciar sesión."
+    );
+  }
+
+  const uid = request.auth.uid;
+
+  const documento = await admin.firestore()
+    .collection("Operadores")
+    .doc(uid)
+    .get();
+
+  if (!documento.exists) {
+    throw new HttpsError(
+      "permission-denied",
+      "Operador no autorizado."
+    );
+  }
+
+  const operador = documento.data();
+  const rol = operador["20_Rol"];
+
+  if (
+    operador.activo !== true ||
+    !["Master", "operadorFull"].includes(rol)
+  ) {
+    throw new HttpsError(
+      "permission-denied",
+      "No tienes permisos para gestionar Meta X VIP."
+    );
+  }
+
+  const nombre = (
+    `${operador["01_Nombres"] || ""} ` +
+    `${operador["02_Apellidos"] || ""}`
+  ).trim();
+
+  return {
+    uid,
+    rol,
+    nombre,
+  };
+}
+
+// ======================================================
+// LISTAR POSTULACIONES META X VIP - ADMINISTRADOR
+// ======================================================
+
+exports.listarPostulacionesVip = onCall(
+  {
+    region: "us-central1",
+  },
+
+  async (request) => {
+    await verificarPermisoVip(request);
+
+    const estado = request.data?.estado ?? "pendiente";
+
+    if (!["pendiente", "aprobada", "rechazada"].includes(estado)) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Estado de postulación inválido."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const snapshot = await db
+      .collection("postulaciones_vip")
+      .where("estado", "==", estado)
+      .get();
+
+    if (snapshot.empty) {
+      return {
+        postulaciones: [],
+        total: 0,
+      };
+    }
+
+    const referencias = new Map();
+
+    for (const documento of snapshot.docs) {
+      const datos = documento.data();
+
+      const conductorRef = db
+        .collection("Drivers")
+        .doc(datos.conductor_id);
+
+      const vehiculoRef = conductorRef
+        .collection("vehiculos")
+        .doc(datos.vehiculo_id);
+
+      referencias.set(conductorRef.path, conductorRef);
+      referencias.set(vehiculoRef.path, vehiculoRef);
+    }
+
+    const documentos = new Map();
+    const listaReferencias = [...referencias.values()];
+
+    for (let i = 0; i < listaReferencias.length; i += 100) {
+      const resultados = await db.getAll(
+        ...listaReferencias.slice(i, i + 100),
+        {
+          fieldMask: [
+            "01_Nombres",
+            "02_Apellidos",
+            "07_Celular",
+            "image",
+            "vehiculoActivoId",
+            "18_Placa",
+            "15_Marca",
+            "17_Modelo",
+            "16_Color",
+          ],
+        }
+      );
+
+      for (const resultado of resultados) {
+        documentos.set(
+          resultado.ref.path,
+          resultado.exists ? resultado.data() : {}
+        );
+      }
+    }
+
+    const postulaciones = snapshot.docs.map((documento) => {
+      const datos = documento.data();
+
+      const rutaConductor =
+        `Drivers/${datos.conductor_id}`;
+
+      const rutaVehiculo =
+        `${rutaConductor}/vehiculos/${datos.vehiculo_id}`;
+
+      const conductor =
+        documentos.get(rutaConductor) || {};
+
+      const vehiculo =
+        documentos.get(rutaVehiculo) || {};
+
+      const nombre = (
+        `${conductor["01_Nombres"] || ""} ` +
+        `${conductor["02_Apellidos"] || ""}`
+      ).trim();
+
+      return {
+        postulacion_id: documento.id,
+        conductor_id: datos.conductor_id,
+        vehiculo_id: datos.vehiculo_id,
+
+        nombre: nombre || "Conductor sin información",
+        celular: String(conductor["07_Celular"] ?? ""),
+        image: String(conductor["image"] ?? ""),
+
+        placa: vehiculo["18_Placa"] ?? "",
+        marca: vehiculo["15_Marca"] ?? "",
+        modelo: vehiculo["17_Modelo"] ?? "",
+        color: vehiculo["16_Color"] ?? "",
+
+        vehiculo_activo:
+          conductor.vehiculoActivoId === datos.vehiculo_id,
+
+        estado: datos.estado,
+
+        inspeccion_aprobada:
+          datos.inspeccion_aprobada === true,
+
+        cenefa_instalada:
+          datos.cenefa_instalada === true,
+
+        creado_en:
+          datos.creado_en?.toMillis() ?? null,
+
+        actualizado_en:
+          datos.actualizado_en?.toMillis() ?? null,
+      };
+    });
+
+    postulaciones.sort(
+      (a, b) => (b.creado_en ?? 0) - (a.creado_en ?? 0)
+    );
+
+    return {
+      postulaciones,
+      total: postulaciones.length,
+    };
+  }
+);
+
+// ======================================================
+// DETALLE DE POSTULACIÓN META X VIP - ADMINISTRADOR
+// ======================================================
+
+exports.obtenerDetallePostulacionVip = onCall(
+  {
+    region: "us-central1",
+    timeoutSeconds: 60,
+    memory: "512MiB",
+  },
+
+  async (request) => {
+    await verificarPermisoVip(request);
+
+    const postulacionId = request.data?.postulacion_id;
+
+    if (
+      typeof postulacionId !== "string" ||
+      !/^[a-f0-9]{64}$/.test(postulacionId)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Postulación inválida."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const documento = await db
+      .collection("postulaciones_vip")
+      .doc(postulacionId)
+      .get();
+
+    if (!documento.exists) {
+      throw new HttpsError(
+        "not-found",
+        "La postulación no existe."
+      );
+    }
+
+    const datos = documento.data();
+
+    const bucket = admin.storage().bucket(
+      "apptaxi-e641d.firebasestorage.app"
+    );
+
+    const fotos = {};
+
+    try {
+      for (const tipo of TIPOS_FOTOS) {
+        const ruta = datos.fotos?.[tipo];
+
+        if (
+          typeof ruta !== "string" ||
+          !ruta.startsWith(
+            `postulaciones_vip/${postulacionId}/`
+          ) ||
+          ruta.split("/").length !== 4 ||
+          !ruta.endsWith(`/${tipo}.jpg`)
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "La postulación tiene fotografías inválidas."
+          );
+        }
+
+        const archivo = bucket.file(ruta);
+
+        const [metadata] = await archivo.getMetadata();
+
+        const tamano = Number(metadata.size);
+
+        if (
+          !Number.isSafeInteger(tamano) ||
+          tamano <= 0 ||
+          tamano > MAX_FOTO_BYTES ||
+          metadata.contentType !== "image/jpeg"
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Una fotografía tiene un formato o tamaño inválido."
+          );
+        }
+
+        const [contenido] = await archivo.download();
+
+        if (
+          contenido.length !== tamano ||
+          contenido.length > MAX_FOTO_BYTES
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "No fue posible verificar una fotografía."
+          );
+        }
+
+        fotos[tipo] = contenido.toString("base64");
+      }
+
+      return {
+        postulacion_id: documento.id,
+
+        conductor_id: datos.conductor_id,
+        vehiculo_id: datos.vehiculo_id,
+
+        requisitos: datos.requisitos ?? {},
+
+        vidrios_polarizados:
+          datos.vidrios_polarizados === true,
+
+        acepta_inspeccion:
+          datos.acepta_inspeccion === true,
+
+        inspeccion_aprobada:
+          datos.inspeccion_aprobada === true,
+
+        cenefa_instalada:
+          datos.cenefa_instalada === true,
+
+        estado: datos.estado,
+
+        creado_en:
+          datos.creado_en?.toMillis() ?? null,
+
+        actualizado_en:
+          datos.actualizado_en?.toMillis() ?? null,
+
+        fotos,
+      };
+
+    } catch (error) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+
+      console.error(
+        "[VIP] Error consultando fotografías",
+        postulacionId,
+        error.message
+      );
+
+      throw new HttpsError(
+        "internal",
+        "No fue posible consultar las fotografías."
+      );
+    }
+  }
+);
+
+// ======================================================
+// RESOLVER POSTULACIÓN META X VIP - ADMINISTRADOR
+// ======================================================
+
+exports.resolverPostulacionVip = onCall(
+  {
+    region: "us-central1",
+  },
+
+  async (request) => {
+    const operador = await verificarPermisoVip(request);
+
+    const postulacionId = request.data?.postulacion_id;
+    const decision = request.data?.decision;
+
+    if (
+      typeof postulacionId !== "string" ||
+      !/^[a-f0-9]{64}$/.test(postulacionId)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Postulación inválida."
+      );
+    }
+
+    if (!["aprobada", "rechazada"].includes(decision)) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Decisión inválida."
+      );
+    }
+
+    const inspeccionAprobada =
+      request.data?.inspeccion_aprobada === true;
+
+    const cenefaInstalada =
+      request.data?.cenefa_instalada === true;
+
+    const motivo =
+      typeof request.data?.motivo === "string"
+        ? request.data.motivo.trim()
+        : "";
+
+    if (
+      decision === "aprobada" &&
+      (!inspeccionAprobada || !cenefaInstalada)
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Debes confirmar la inspección y la instalación de la cenefa."
+      );
+    }
+
+    if (
+      decision === "rechazada" &&
+      (!motivo || motivo.length > 1000)
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Debes indicar un motivo de rechazo válido."
+      );
+    }
+
+    const db = admin.firestore();
+
+    const postulacionRef = db
+      .collection("postulaciones_vip")
+      .doc(postulacionId);
+
+    return db.runTransaction(async (tx) => {
+      const documento = await tx.get(postulacionRef);
+
+      if (!documento.exists) {
+        throw new HttpsError(
+          "not-found",
+          "La postulación no existe."
+        );
+      }
+
+      const datos = documento.data();
+
+      if (datos.estado !== "pendiente") {
+        throw new HttpsError(
+          "failed-precondition",
+          "Esta postulación ya fue resuelta."
+        );
+      }
+
+      if (decision === "aprobada") {
+        const conductorRef = db
+          .collection("Drivers")
+          .doc(datos.conductor_id);
+
+        const vehiculoRef = conductorRef
+          .collection("vehiculos")
+          .doc(datos.vehiculo_id);
+
+        const conductorSnapshot =
+          await tx.get(conductorRef);
+
+        const vehiculoSnapshot =
+          await tx.get(vehiculoRef);
+
+        validarElegibilidad(
+          conductorSnapshot,
+          vehiculoSnapshot,
+          datos.vehiculo_id
+        );
+
+        if (
+          datos.acepta_inspeccion !== true ||
+          !REQUISITOS.every(
+            (requisito) =>
+              datos.requisitos?.[requisito] === true
+          )
+        ) {
+                    throw new HttpsError(
+                      "failed-precondition",
+                      "La postulación no cumple los requisitos."
+                    );
+                  }
+
+                  tx.update(vehiculoRef, {
+                    vip: true,
+                  });
+                }
+
+                tx.update(postulacionRef, {
+        estado: decision,
+
+        inspeccion_aprobada: inspeccionAprobada,
+        cenefa_instalada: cenefaInstalada,
+
+        motivo_rechazo:
+          decision === "rechazada" ? motivo : null,
+
+        resuelto_por: {
+          uid: operador.uid,
+          nombre: operador.nombre,
+          rol: operador.rol,
+        },
+
+        resuelto_en:
+          admin.firestore.FieldValue.serverTimestamp(),
+
+        actualizado_en:
+          admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      return {
+        resuelto: true,
+        postulacion_id: postulacionId,
+        estado: decision,
+      };
+    });
+  }
+);

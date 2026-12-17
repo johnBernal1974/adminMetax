@@ -143,6 +143,13 @@ class _SideBarState extends State<SideBar> {
                   press: () => _go('comunicaciones_page'),
                 ),
 
+              if (active && _canSee(role, 'meta_x_vip_page'))
+                DrawerListTitle(
+                  title: "Meta X VIP",
+                  icon: Icons.workspace_premium_outlined,
+                  press: () => _go('meta_x_vip_page'),
+                ),
+
               if (_canSee(role, 'recarga_info_page'))
                 DrawerListTitle(
                   title: "Info Recargas",

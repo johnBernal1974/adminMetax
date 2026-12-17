@@ -47,6 +47,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
   bool _isSaving = false;
   // 🧪 Pruebas de radio: desactivado por defecto
   bool _modoPruebaRadio = false;
+  bool _soloVip = false;
 
 // ✏️ ID del cliente cuando estamos editándolo
   String? _editingClientId;
@@ -147,6 +148,12 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
 
     setState(() => _isLoading = true);
 
+    final soloVip = _soloVip;
+    final modoPrueba = _modoPruebaRadio &&
+        (context.read<OperadorProvider>().rolActual ?? '').trim() == 'Master';
+
+    bool servicioRegistrado = false;
+
     try {
       final travelRef =
           FirebaseFirestore.instance.collection('TravelInfo').doc();
@@ -201,6 +208,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
 
         // 🚕 Requerimientos especiales
         'requerimientos': _requerimientosSeleccionados.toList(),
+        'soloVip': soloVip,
 
         // 🏢 Configuración de portería
         'dejarDineroPorteria': _dejarDineroPorteria,
@@ -228,6 +236,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         // 💳🚕 Datos específicos de este servicio
         'metodo_pago': _metodoPagoSeleccionado,
         'requerimientos': _requerimientosSeleccionados.toList(),
+        'soloVip': soloVip,
 
         // 🏢 Configuración guardada del cliente
         'dejarDineroPorteria': _dejarDineroPorteria,
@@ -236,6 +245,8 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+      servicioRegistrado = true;
+
       await _cargarClientesFrecuentes();
 
       // 3. Cloud Function de notificación push
@@ -243,7 +254,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         'https://us-central1-apptaxi-e641d.cloudfunctions.net/broadcastManualService',
       );
 
-      await http.post(
+      final respuesta = await http.post(
         url,
         headers: {
           'Content-Type': 'application/json',
@@ -259,15 +270,24 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           // 💳🚕 Datos del servicio
           'metodo_pago': _metodoPagoSeleccionado,
           'requerimientos': _requerimientosSeleccionados.toList(),
+          'soloVip': soloVip,
 
           // 🏢 Configuración del cliente
           'dejarDineroPorteria': _dejarDineroPorteria,
           'tipo_servicio': 'radio',
-          'modoPrueba': _modoPruebaRadio &&
-              (context.read<OperadorProvider>().rolActual ?? '').trim() ==
-                  'Master',
+          'modoPrueba': modoPrueba,
         }),
       );
+
+      final resultado = jsonDecode(respuesta.body);
+
+      if (respuesta.statusCode != 200 || resultado['ok'] != true) {
+        throw Exception(
+          soloVip
+              ? 'No se confirmó el envío a conductores Meta X VIP.'
+              : 'No se confirmó el envío del servicio.',
+        );
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -275,34 +295,44 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           backgroundColor: Colors.green,
         ),
       );
-
-      // 🧹 Después de lanzar el servicio volvemos al estado inicial
-      setState(() {
-        // Ningún cliente seleccionado ni en edición
-        _editingClientId = null;
-        _clienteFrecuenteSeleccionadoId = null;
-        _creandoClienteNuevo = false;
-
-        // Limpiamos los datos del cliente
-        _clienteController.clear();
-        _barrioController.clear();
-        _direccionController.clear();
-        _celularController.clear();
-
-        // Reiniciamos las condiciones del servicio
-        _metodoPagoSeleccionado = 'Efectivo';
-        _requerimientosSeleccionados.clear();
-        _dejarDineroPorteria = false;
-      });
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ Error: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              servicioRegistrado
+                  ? 'Servicio registrado, pero no se confirmó el envío. Puedes retransmitirlo desde su tarjeta.'
+                  : '❌ Error: $e',
+            ),
+            backgroundColor: servicioRegistrado ? Colors.orange : Colors.red,
+          ),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          if (servicioRegistrado) {
+            // Ningún cliente seleccionado ni en edición
+            _editingClientId = null;
+            _clienteFrecuenteSeleccionadoId = null;
+            _creandoClienteNuevo = false;
+
+            // Limpiamos los datos del cliente
+            _clienteController.clear();
+            _barrioController.clear();
+            _direccionController.clear();
+            _celularController.clear();
+
+            // Reiniciamos las condiciones del servicio
+            _metodoPagoSeleccionado = 'Efectivo';
+            _requerimientosSeleccionados.clear();
+            _dejarDineroPorteria = false;
+            _soloVip = false;
+          }
+
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -1223,11 +1253,11 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                                 'icono': Icons.monetization_on_outlined,
                                 'color': Colors.green.shade700,
                               },
-                                  'Servicio Administrativo. Sin recargos': {
-                                    'titulo': 'Servicio administrativo',
-                                    'icono': Icons.admin_panel_settings_outlined,
-                                    'color': Colors.green.shade700,
-                                  },
+                              'Servicio Administrativo. Sin recargos': {
+                                'titulo': 'Servicio administrativo',
+                                'icono': Icons.admin_panel_settings_outlined,
+                                'color': Colors.green.shade700,
+                              },
                             };
 
                             final int columnas = constraints.maxWidth >= 390
@@ -1351,6 +1381,33 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             ),
 
             Divider(color: Colors.grey.shade200),
+            const SizedBox(height: 8),
+
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeColor: Colors.amber.shade800,
+              secondary: Icon(
+                Icons.workspace_premium,
+                color: Colors.amber.shade800,
+              ),
+              title: const Text(
+                'Solo Meta X VIP',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              value: _soloVip,
+              onChanged: _isLoading
+                  ? null
+                  : (valor) {
+                      setState(() {
+                        _soloVip = valor ?? false;
+                      });
+                    },
+            ),
+
             const SizedBox(height: 8),
 
             // LANZAR SERVICIO
@@ -1901,6 +1958,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           List<String>.from(travelData['requerimientos'] ?? []);
 
       final dejarDineroPorteria = travelData['dejarDineroPorteria'] == true;
+      final soloVip = travelData['soloVip'] == true;
 
       // 🔄 Reactivar el viaje para que pueda ser aceptado nuevamente
       await FirebaseFirestore.instance
@@ -1927,7 +1985,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         'https://us-central1-apptaxi-e641d.cloudfunctions.net/broadcastManualService',
       );
 
-      await http.post(
+      final respuesta = await http.post(
         url,
         headers: {
           'Content-Type': 'application/json',
@@ -1943,6 +2001,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           // 💳🚕 Conservamos las condiciones originales
           'metodo_pago': metodoPago,
           'requerimientos': requerimientos,
+          'soloVip': soloVip,
           'dejarDineroPorteria': dejarDineroPorteria,
           'tipo_servicio': 'radio',
           'modoPrueba': _modoPruebaRadio &&
@@ -1950,6 +2009,16 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                   'Master',
         }),
       );
+
+      final resultado = jsonDecode(respuesta.body);
+
+      if (respuesta.statusCode != 200 || resultado['ok'] != true) {
+        throw Exception(
+          soloVip
+              ? 'No se confirmó el envío a conductores Meta X VIP.'
+              : 'No se confirmó el envío del servicio.',
+        );
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -2569,8 +2638,7 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
 
     _idDriverNumeroViajes = id;
 
-    _numeroViajesFuture =
-    id.isEmpty ? null : _consultarNumeroViajes(id);
+    _numeroViajesFuture = id.isEmpty ? null : _consultarNumeroViajes(id);
   }
 
   @override
@@ -2691,7 +2759,7 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
 
       final celular = (data['07_Celular'] ?? '').toString().trim();
       final numeroViajes =
-      (data['30_Numero_viajes'] ?? 'No registrado').toString();
+          (data['30_Numero_viajes'] ?? 'No registrado').toString();
 
       final imageUrl = (data['image'] ?? '').toString().trim();
 
@@ -3572,7 +3640,7 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                                   future: _numeroViajesFuture,
                                   builder: (context, snapshot) {
                                     if (snapshot.connectionState !=
-                                        ConnectionState.done ||
+                                            ConnectionState.done ||
                                         !snapshot.hasData) {
                                       return const SizedBox.shrink();
                                     }

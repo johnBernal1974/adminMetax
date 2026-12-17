@@ -2027,3 +2027,12 @@ exports.registrarPostulacionVip =
 
 exports.consultarPostulacionVip =
   require("./vip/postulaciones").consultarPostulacionVip;
+
+exports.listarPostulacionesVip =
+  require("./vip/postulaciones").listarPostulacionesVip;
+
+exports.obtenerDetallePostulacionVip =
+  require("./vip/postulaciones").obtenerDetallePostulacionVip;
+
+exports.resolverPostulacionVip =
+  require("./vip/postulaciones").resolverPostulacionVip;
