@@ -1385,17 +1385,19 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
 
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              dense: true,
+              dense: false,
               activeColor: Colors.amber.shade800,
-              secondary: Icon(
-                Icons.workspace_premium,
-                color: Colors.amber.shade800,
+              secondary: Image.asset(
+                'assets/insignia_vip.png',
+                width: 60,
+                height: 50,
+                fit: BoxFit.contain,
               ),
               title: const Text(
                 'Solo Meta X VIP',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                  fontSize: 16,
                 ),
               ),
               value: _soloVip,
@@ -2615,6 +2617,49 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
   String _idDriverNumeroViajes = '';
   Future<int?>? _numeroViajesFuture;
 
+  String _vehiculoVipConsultado = '';
+  Future<bool>? _vehiculoVipFuture;
+
+  Future<bool> _consultarVehiculoVip(
+      String idDriver,
+      String placaVehiculo,
+      ) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('Drivers')
+          .doc(idDriver)
+          .collection('vehiculos')
+          .doc(placaVehiculo)
+          .get();
+
+      return doc.data()?['vip'] == true;
+    } catch (e) {
+      debugPrint('[RADIO] Error consultando VIP: $e');
+      return false;
+    }
+  }
+
+  void _prepararVehiculoVip(
+      String idDriver,
+      String placaVehiculo,
+      ) {
+    final id = idDriver.trim();
+    final placa = placaVehiculo
+        .replaceAll('-', '')
+        .trim()
+        .toUpperCase();
+
+    final clave = '$id/$placa';
+
+    if (_vehiculoVipConsultado == clave) return;
+
+    _vehiculoVipConsultado = clave;
+
+    _vehiculoVipFuture = id.isEmpty || placa.isEmpty
+        ? null
+        : _consultarVehiculoVip(id, placa);
+  }
+
   Future<int?> _consultarNumeroViajes(String idDriver) async {
     try {
       final doc = await FirebaseFirestore.instance
@@ -3216,6 +3261,7 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
         String statusReal = widget.statusManual;
         String placaVehiculo = '';
         String idDriver = '';
+        bool soloVip = false;
         int? minutosAlOrigen;
 
 // 🚨 Reporte de retraso del conductor
@@ -3239,6 +3285,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
 
             // 👤 ID DEL CONDUCTOR QUE ACEPTÓ EL SERVICIO
             idDriver = (travelData['idDriver'] ?? '').toString();
+
+            soloVip = travelData['soloVip'] == true;
 
             final minutosRaw = travelData['minutosAlOrigen'];
 
@@ -3269,8 +3317,11 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
         }
         _prepararNumeroViajes(idDriver);
 
+        _prepararVehiculoVip(idDriver, placaVehiculo);
+
         return _construirTarjeta(
           statusReal: statusReal,
+          soloVip: soloVip,
           placaVehiculo: placaVehiculo,
           idDriver: idDriver,
           minutosAlOrigen: minutosAlOrigen,
@@ -3288,6 +3339,7 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
 
   Widget _construirTarjeta({
     required String statusReal,
+    bool soloVip = false,
     required String placaVehiculo,
     required String idDriver,
     required int? minutosAlOrigen,
@@ -3494,7 +3546,10 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: statusColor.withOpacity(0.35),
+          color: soloVip
+              ? const Color(0xFFD4AF37)
+              : statusColor.withOpacity(0.35),
+          width: soloVip ? 2.0 : 1.0,
         ),
       ),
       child: IntrinsicHeight(
@@ -3633,6 +3688,27 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (idDriver.trim().isNotEmpty)
+                                FutureBuilder<bool>(
+                                  key: ValueKey(_vehiculoVipConsultado),
+                                  future: _vehiculoVipFuture,
+                                  builder: (context, snapshot) {
+                                    if (snapshot.connectionState != ConnectionState.done ||
+                                        snapshot.data != true) {
+                                      return const SizedBox.shrink();
+                                    }
+
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 5),
+                                      child: Image.asset(
+                                        'assets/insignia_vip.png',
+                                        width: 45,
+                                        height: 38,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    );
+                                  },
+                                ),
                               // NÚMERO DE VIAJES
                               if (idDriver.trim().isNotEmpty)
                                 FutureBuilder<int?>(
