@@ -48,6 +48,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
   // 🧪 Pruebas de radio: desactivado por defecto
   bool _modoPruebaRadio = false;
   bool _soloVip = false;
+  int _cantidadServicios = 1;
 
 // ✏️ ID del cliente cuando estamos editándolo
   String? _editingClientId;
@@ -111,188 +112,255 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
     super.dispose();
   }
 
-  Future<String> _generarNumeroViajeRadio() async {
+  Future<List<String>> _generarNumerosViajesRadio(int cantidad) async {
     final db = FirebaseFirestore.instance;
 
-    // Año correspondiente a Colombia
     final ahoraColombia =
-        DateTime.now().toUtc().subtract(const Duration(hours: 5));
+    DateTime.now().toUtc().subtract(const Duration(hours: 5));
 
     final anio = ahoraColombia.year;
 
-    // Contador independiente para los servicios de radio
     final contadorRef =
-        db.collection('ContadoresViajesRadio').doc(anio.toString());
+    db.collection('ContadoresViajesRadio').doc(anio.toString());
 
-    return db.runTransaction<String>((transaction) async {
+    return db.runTransaction<List<String>>((transaction) async {
       final snapshot = await transaction.get(contadorRef);
 
       final ultimoNumero = snapshot.exists
           ? ((snapshot.data()?['ultimoNumero'] as num?)?.toInt() ?? 0)
           : 0;
 
-      final siguienteNumero = ultimoNumero + 1;
-
       transaction.set(contadorRef, {
-        'ultimoNumero': siguienteNumero,
+        'ultimoNumero': ultimoNumero + cantidad,
         'anio': anio,
         'actualizadoAt': FieldValue.serverTimestamp(),
       });
 
-      return 'RAD-$anio-${siguienteNumero.toString().padLeft(6, '0')}';
+      return List.generate(cantidad, (index) {
+        final numero = ultimoNumero + index + 1;
+
+        return 'RAD-$anio-${numero.toString().padLeft(6, '0')}';
+      });
     });
   }
 
   Future<void> _enviarSolicitudRadio() async {
+    if (_isLoading || _isSaving) return;
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    final cantidad = _cantidadServicios;
+    if (cantidad < 1 || cantidad > 10) return;
+
+    final db = FirebaseFirestore.instance;
 
     final soloVip = _soloVip;
     final modoPrueba = _modoPruebaRadio &&
-        (context.read<OperadorProvider>().rolActual ?? '').trim() == 'Master';
+        (context.read<OperadorProvider>().rolActual ?? '').trim() ==
+            'Master';
+
+    final cliente = _clienteController.text.trim();
+    final barrio = _barrioController.text.trim();
+    final direccion = _direccionController.text.trim();
+    final celular = _celularController.text.trim();
+
+    final metodoPago = _metodoPagoSeleccionado;
+    final requerimientos = _requerimientosSeleccionados.toList();
+    final dejarDineroPorteria = _dejarDineroPorteria;
+    final creandoClienteNuevo = _creandoClienteNuevo;
+
+    setState(() => _isLoading = true);
 
     bool servicioRegistrado = false;
+    int enviosConfirmados = 0;
+
+    final List<String> travelIds = [];
 
     try {
-      final travelRef =
-          FirebaseFirestore.instance.collection('TravelInfo').doc();
-      final travelId = travelRef.id;
+      final numerosViaje =
+      await _generarNumerosViajesRadio(cantidad);
 
-      // 🔢 Número consecutivo exclusivo para servicios de radio
-      final numeroViajeRadio = await _generarNumeroViajeRadio();
+      final batch = db.batch();
 
-      final cliente = _clienteController.text.trim();
-      final barrio = _barrioController.text.trim();
-      final direccion = _direccionController.text.trim();
-      final celular = _celularController.text.trim();
+      // Guardar el cliente nuevo una sola vez.
+      if (creandoClienteNuevo) {
+        final clienteRef = db.collection('ManualClients').doc();
 
-      // =====================================================
-// 👤 SI ES CLIENTE NUEVO, LO GUARDAMOS AUTOMÁTICAMENTE
-// AL MISMO TIEMPO QUE SE LANZA EL SERVICIO
-// =====================================================
-      if (_creandoClienteNuevo) {
-        await FirebaseFirestore.instance.collection('ManualClients').add({
+        batch.set(clienteRef, {
           'cliente': cliente,
           'cliente_lower': cliente.toLowerCase(),
           'barrio': barrio,
           'direccion': direccion,
           'celular': celular,
-          'dejarDineroPorteria': _dejarDineroPorteria,
+          'dejarDineroPorteria': dejarDineroPorteria,
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
 
-      // 1. Guardamos en TravelInfo
-      await travelRef.set({
-        'id': travelId,
-        'idClient': travelId,
-        'numeroViaje': numeroViajeRadio,
-        'cliente': cliente,
-        'barrio': barrio,
-        'direccion': direccion,
-        'celular': celular,
-        'origin': '$barrio, $direccion',
-        'destination': 'Servicio por Radio Operador',
-        'fromLat': 4.1420,
-        'fromLng': -73.6266,
-        'toLat': 4.1420,
-        'toLng': -73.6266,
-        'tarifa': 0.0,
-        'tarifaInicial': 0.0,
-        'tarifaDescuento': 0.0,
-        'totalClientePaga': 0.0,
+      // Crear cada servicio de manera independiente.
+      for (int i = 0; i < cantidad; i++) {
+        final travelRef = db.collection('TravelInfo').doc();
+        final manualRef = db.collection('ManualServices').doc();
 
-        // 💳 Forma de pago
-        'metodo_pago': _metodoPagoSeleccionado,
+        final travelId = travelRef.id;
+        final numeroViajeRadio = numerosViaje[i];
 
-        // 🚕 Requerimientos especiales
-        'requerimientos': _requerimientosSeleccionados.toList(),
-        'soloVip': soloVip,
+        final clienteServicio = cantidad > 1
+            ? '$cliente (${i + 1} de $cantidad)'
+            : cliente;
 
-        // 🏢 Configuración de portería
-        'dejarDineroPorteria': _dejarDineroPorteria,
+        const ordinales = [
+          'primer',
+          'segundo',
+          'tercer',
+          'cuarto',
+          'quinto',
+          'sexto',
+          'séptimo',
+          'octavo',
+          'noveno',
+          'décimo',
+        ];
 
-        'apuntes': '',
-        'tipo_servicio': 'radio',
-        'status': 'created',
-        'idDriver': '',
-        'distancia': 0.0,
-        'tiempoViaje': 0.0,
-        'horaSolicitudViaje': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+        final barrioServicio = cantidad > 1
+            ? '$barrio, ${ordinales[i]} servicio'
+            : barrio;
 
-      // 2. Guardamos en ManualServices
-      await FirebaseFirestore.instance.collection('ManualServices').add({
-        'travelId': travelId,
-        'numeroViaje': numeroViajeRadio,
-        'cliente': cliente,
-        'cliente_lower': cliente.toLowerCase(),
-        'barrio': barrio,
-        'direccion': direccion,
-        'celular': celular,
+        travelIds.add(travelId);
 
-        // 💳🚕 Datos específicos de este servicio
-        'metodo_pago': _metodoPagoSeleccionado,
-        'requerimientos': _requerimientosSeleccionados.toList(),
-        'soloVip': soloVip,
+        // 1. Registrar en TravelInfo.
+        batch.set(travelRef, {
+          'id': travelId,
+          'idClient': travelId,
+          'numeroViaje': numeroViajeRadio,
+          'cliente': clienteServicio,
+          'barrio': barrioServicio,
+          'direccion': direccion,
+          'celular': celular,
+          'origin': '$barrio, $direccion',
+          'destination': 'Servicio por Radio Operador',
+          'fromLat': 4.1420,
+          'fromLng': -73.6266,
+          'toLat': 4.1420,
+          'toLng': -73.6266,
+          'tarifa': 0.0,
+          'tarifaInicial': 0.0,
+          'tarifaDescuento': 0.0,
+          'totalClientePaga': 0.0,
+          'metodo_pago': metodoPago,
+          'requerimientos': requerimientos,
+          'soloVip': soloVip,
+          'dejarDineroPorteria': dejarDineroPorteria,
+          'apuntes': '',
+          'tipo_servicio': 'radio',
+          'status': 'created',
+          'idDriver': '',
+          'distancia': 0.0,
+          'tiempoViaje': 0.0,
+          'horaSolicitudViaje': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
 
-        // 🏢 Configuración guardada del cliente
-        'dejarDineroPorteria': _dejarDineroPorteria,
+        // 2. Registrar en ManualServices.
+        batch.set(manualRef, {
+          'travelId': travelId,
+          'numeroViaje': numeroViajeRadio,
+          'cliente': clienteServicio,
+          'cliente_lower': cliente.toLowerCase(),
+          'barrio': barrio,
+          'direccion': direccion,
+          'celular': celular,
+          'metodo_pago': metodoPago,
+          'requerimientos': requerimientos,
+          'soloVip': soloVip,
+          'dejarDineroPorteria': dejarDineroPorteria,
+          'status': 'enviado',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
 
-        'status': 'enviado',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      // Guardar todos los documentos juntos.
+      await batch.commit();
 
       servicioRegistrado = true;
 
-      await _cargarClientesFrecuentes();
+      // Actualizar clientes únicamente si se creó uno nuevo.
+      if (creandoClienteNuevo && mounted) {
+        await _cargarClientesFrecuentes();
+      }
 
-      // 3. Cloud Function de notificación push
       final url = Uri.parse(
         'https://us-central1-apptaxi-e641d.cloudfunctions.net/broadcastManualService',
       );
 
-      final respuesta = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-metax-secret': 'para_enviar_notificaciones_2026_metax_user',
-        },
-        body: jsonEncode({
-          'serviceId': travelId,
-          'cliente': cliente,
-          'barrio': barrio,
-          'direccion': direccion,
-          'celular': celular,
+      // 3. Transmitir cada servicio independientemente.
+      for (int i = 0; i < travelIds.length; i++) {
+        final travelId = travelIds[i];
 
-          // 💳🚕 Datos del servicio
-          'metodo_pago': _metodoPagoSeleccionado,
-          'requerimientos': _requerimientosSeleccionados.toList(),
-          'soloVip': soloVip,
+        final clienteServicio = cantidad > 1
+            ? '$cliente (${i + 1} de $cantidad)'
+            : cliente;
+        try {
+          final respuesta = await http.post(
+            url,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-metax-secret': 'para_enviar_notificaciones_2026_metax_user',
+            },
+            body: jsonEncode({
+              'serviceId': travelId,
+              'cliente': clienteServicio,
+              'barrio': barrio,
+              'direccion': direccion,
+              'celular': celular,
+              'metodo_pago': metodoPago,
+              'requerimientos': requerimientos,
+              'soloVip': soloVip,
+              'dejarDineroPorteria': dejarDineroPorteria,
+              'tipo_servicio': 'radio',
+              'modoPrueba': modoPrueba,
+            }),
+          ).timeout(const Duration(seconds: 60));
 
-          // 🏢 Configuración del cliente
-          'dejarDineroPorteria': _dejarDineroPorteria,
-          'tipo_servicio': 'radio',
-          'modoPrueba': modoPrueba,
-        }),
-      );
+          final resultado = jsonDecode(respuesta.body);
 
-      final resultado = jsonDecode(respuesta.body);
+          if (respuesta.statusCode == 200 &&
+              resultado['ok'] == true) {
+            enviosConfirmados++;
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            print('Error transmitiendo servicio $travelId: $e');
+          }
+        }
+      }
 
-      if (respuesta.statusCode != 200 || resultado['ok'] != true) {
-        throw Exception(
-          soloVip
-              ? 'No se confirmó el envío a conductores Meta X VIP.'
-              : 'No se confirmó el envío del servicio.',
-        );
+      if (!mounted) return;
+
+      final todosEnviados = enviosConfirmados == cantidad;
+
+      final String mensaje;
+
+      if (todosEnviados) {
+        mensaje = cantidad == 1
+            ? '✅ ¡Servicio de radio emitido con éxito!'
+            : '✅ ¡$cantidad servicios de radio emitidos con éxito!';
+      } else if (cantidad == 1) {
+        mensaje =
+        'Servicio registrado, pero no se confirmó el envío. '
+            'Puedes retransmitirlo desde su tarjeta.';
+      } else {
+        mensaje =
+        '$cantidad servicios registrados. '
+            '$enviosConfirmados transmisiones confirmadas. '
+            '${cantidad - enviosConfirmados} sin confirmar. '
+            'Puedes retransmitirlos desde sus tarjetas.';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ ¡Servicio de radio emitido con éxito!'),
-          backgroundColor: Colors.green,
+        SnackBar(
+          content: Text(mensaje),
+          backgroundColor:
+          todosEnviados ? Colors.green : Colors.orange,
         ),
       );
     } catch (e) {
@@ -301,10 +369,13 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           SnackBar(
             content: Text(
               servicioRegistrado
-                  ? 'Servicio registrado, pero no se confirmó el envío. Puedes retransmitirlo desde su tarjeta.'
-                  : '❌ Error: $e',
+                  ? 'Servicios registrados. Verifica sus tarjetas '
+                  'antes de retransmitir.'
+                  : 'No se confirmó el registro. Verifica el panel '
+                  'antes de volver a lanzar. Error: $e',
             ),
-            backgroundColor: servicioRegistrado ? Colors.orange : Colors.red,
+            backgroundColor:
+            servicioRegistrado ? Colors.orange : Colors.red,
           ),
         );
       }
@@ -312,22 +383,20 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
       if (mounted) {
         setState(() {
           if (servicioRegistrado) {
-            // Ningún cliente seleccionado ni en edición
             _editingClientId = null;
             _clienteFrecuenteSeleccionadoId = null;
             _creandoClienteNuevo = false;
 
-            // Limpiamos los datos del cliente
             _clienteController.clear();
             _barrioController.clear();
             _direccionController.clear();
             _celularController.clear();
 
-            // Reiniciamos las condiciones del servicio
             _metodoPagoSeleccionado = 'Efectivo';
             _requerimientosSeleccionados.clear();
             _dejarDineroPorteria = false;
             _soloVip = false;
+            _cantidadServicios = 1;
           }
 
           _isLoading = false;
@@ -1411,6 +1480,48 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             ),
 
             const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Cantidad de servicios',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      onPressed: _isLoading || _cantidadServicios <= 1
+                          ? null
+                          : () {
+                        setState(() => _cantidadServicios--);
+                      },
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text(
+                      '$_cantidadServicios',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _isLoading || _cantidadServicios >= 10
+                          ? null
+                          : () {
+                        setState(() => _cantidadServicios++);
+                      },
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
 
             // LANZAR SERVICIO
             SizedBox(
@@ -1438,7 +1549,11 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                         size: 24,
                       ),
                 label: Text(
-                  _isLoading ? 'Transmitiendo...' : 'Lanzar servicio',
+                  _isLoading
+                      ? 'Transmitiendo...'
+                      : _cantidadServicios == 1
+                      ? 'Lanzar servicio'
+                      : 'Lanzar $_cantidadServicios servicios',
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.green.shade700,
@@ -1953,6 +2068,8 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           .get();
 
       final travelData = travelDoc.data() ?? {};
+      final clienteServicio =
+      (travelData['cliente'] ?? cliente).toString();
 
       final metodoPago = (travelData['metodo_pago'] ?? 'Efectivo').toString();
 
@@ -1995,7 +2112,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         },
         body: jsonEncode({
           'serviceId': travelId,
-          'cliente': cliente,
+          'cliente': clienteServicio,
           'barrio': barrio,
           'direccion': direccion,
           'celular': celular,
