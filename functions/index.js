@@ -2016,3 +2016,14 @@ exports.listarComunicadosConductor =
  exports.obtenerDetalleComunicadoAdmin =
    require("./comunicaciones/comunicados")
      .obtenerDetalleComunicadoAdmin;
+
+
+// ======================================================
+// POSTULACIONES META X VIP
+// ======================================================
+
+exports.registrarPostulacionVip =
+  require("./vip/postulaciones").registrarPostulacionVip;
+
+exports.consultarPostulacionVip =
+  require("./vip/postulaciones").consultarPostulacionVip;
