@@ -2009,3 +2009,14 @@ test("72 - Consultar historial y detalle sin escrituras ni envíos", async () =>
 
   assert.equal(enviosFCM, enviosAnteriores);
 });
+
+test("Aceptar acción postular_vip", async () => {
+  prepararEntorno();
+
+  const resultado = await ejecutar({
+    accion: "postular_vip",
+  });
+
+  assert.equal(resultado.guardado, true);
+  assert.equal(resultado.estado_envio, "enviado_fcm");
+});

@@ -173,7 +173,7 @@ function validarContenidoComunicado(datos) {
   const accion = datos.accion ?? "ninguna";
 
   if (
-    !["ninguna", "adquirir_suscripcion"].includes(accion)
+    !["ninguna", "adquirir_suscripcion", "postular_vip"].includes(accion)
   ) {
     throw new HttpsError(
       "invalid-argument",

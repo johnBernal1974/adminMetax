@@ -1374,6 +1374,10 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                 value: 'adquirir_suscripcion',
                 child: Text('Adquirir suscripción'),
               ),
+              DropdownMenuItem(
+                value: 'postular_vip',
+                child: Text('Quiero ser VIP'),
+              ),
             ],
             onChanged: _formularioBloqueado
                 ? null
@@ -1539,7 +1543,8 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                         ),
                       ),
                     ),
-                    if (_accion == 'adquirir_suscripcion') ...[
+                    if (_accion == 'adquirir_suscripcion' ||
+                        _accion == 'postular_vip') ...[
                       const SizedBox(height: 18),
                       Container(
                         width: double.infinity,
@@ -1548,10 +1553,12 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
                           color: Colors.amber,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
-                          'Adquirir suscripción',
+                        child: Text(
+                          _accion == 'postular_vip'
+                              ? 'Quiero ser VIP'
+                              : 'Adquirir suscripción',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: Colors.black,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1684,7 +1691,9 @@ class _ComunicacionesPageState extends State<ComunicacionesPage> {
 
           _filaResumen(
             'Acción',
-            _accion == 'adquirir_suscripcion'
+            _accion == 'postular_vip'
+                ? 'Quiero ser VIP'
+                : _accion == 'adquirir_suscripcion'
                 ? 'Adquirir suscripción'
                 : 'Solo información',
           ),
