@@ -50,6 +50,7 @@ import 'Pages/Comunicaciones/comunicaciones_page.dart';
 import 'helpers/admin_guard.dart';
 import 'package:metax_administrador/pendientes_suscripcion_page.dart';
 import 'Pages/Vip/meta_x_vip_page.dart';
+import 'common/zoom_global.dart';
 
 
 void main() async {
@@ -138,6 +139,13 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (context) => OperadorProvider()),
       ],
       child: MaterialApp(
+        builder: (context, child) {
+          return kIsWeb
+              ? ZoomGlobal(
+            child: child ?? const SizedBox.shrink(),
+          )
+              : child ?? const SizedBox.shrink();
+        },
         title: 'Metax Administrador',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(primaryColor: primary, fontFamily: 'Poppins'),

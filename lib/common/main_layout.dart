@@ -30,6 +30,23 @@ class MainLayout extends StatefulWidget {
 class _MainLayoutState
     extends State<MainLayout> {
 
+  late final _viajesNoAceptadosStream = FirebaseFirestore.instance
+      .collection('TravelInfo')
+      .where('status', isEqualTo: 'no_accepted')
+      .snapshots();
+
+  late final _bonosPendientesStream = FirebaseFirestore.instance
+      .collection('TravelHistory')
+      .where('tarifaDescuento', isGreaterThan: 0)
+      .where('bonoPagado', isEqualTo: false)
+      .limit(50)
+      .snapshots();
+
+  late final _estadoConductoresStream = FirebaseFirestore.instance
+      .collection('system_metrics')
+      .doc('drivers_status')
+      .snapshots();
+
   @override
   Widget build(BuildContext context) {
 
@@ -81,10 +98,7 @@ class _MainLayoutState
         /// =========================================================================
         StreamBuilder<QuerySnapshot>(
           // ✅ OPTIMIZACIÓN 1: El servidor solo nos manda los viajes no aceptados en tiempo real
-          stream: FirebaseFirestore.instance
-              .collection('TravelInfo')
-              .where('status', isEqualTo: 'no_accepted')
-              .snapshots(),
+          stream: _viajesNoAceptadosStream,
           builder: (context, snapshot) {
             int cantidadProblemas = 0;
 
@@ -159,12 +173,7 @@ class _MainLayoutState
         /// =========================================================================
         StreamBuilder<QuerySnapshot>(
           // ✅ OPTIMIZACIÓN 1: El .limit(50) frena en seco descargas masivas si se acumula historial viejo
-          stream: FirebaseFirestore.instance
-              .collection('TravelHistory')
-              .where('tarifaDescuento', isGreaterThan: 0)
-              .where('bonoPagado', isEqualTo: false)
-              .limit(50)
-              .snapshots(),
+          stream: _bonosPendientesStream,
           builder: (context, snapshot) {
             final cantidadBonos = snapshot.data?.docs.length ?? 0;
             final hayBonos = cantidadBonos > 0;
@@ -194,10 +203,7 @@ class _MainLayoutState
         /// Mantiene su lectura eficiente de un solo documento y aísla su parpadeo
         /// =========================================================================
         StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('system_metrics')
-              .doc('drivers_status')
-              .snapshots(),
+          stream: _estadoConductoresStream,
           builder: (context, snapshot) {
             int dormidos = 0;
             int sinLocation = 0;

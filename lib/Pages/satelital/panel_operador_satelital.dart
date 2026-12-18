@@ -116,12 +116,12 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
     final db = FirebaseFirestore.instance;
 
     final ahoraColombia =
-    DateTime.now().toUtc().subtract(const Duration(hours: 5));
+        DateTime.now().toUtc().subtract(const Duration(hours: 5));
 
     final anio = ahoraColombia.year;
 
     final contadorRef =
-    db.collection('ContadoresViajesRadio').doc(anio.toString());
+        db.collection('ContadoresViajesRadio').doc(anio.toString());
 
     return db.runTransaction<List<String>>((transaction) async {
       final snapshot = await transaction.get(contadorRef);
@@ -155,8 +155,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
 
     final soloVip = _soloVip;
     final modoPrueba = _modoPruebaRadio &&
-        (context.read<OperadorProvider>().rolActual ?? '').trim() ==
-            'Master';
+        (context.read<OperadorProvider>().rolActual ?? '').trim() == 'Master';
 
     final cliente = _clienteController.text.trim();
     final barrio = _barrioController.text.trim();
@@ -176,8 +175,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
     final List<String> travelIds = [];
 
     try {
-      final numerosViaje =
-      await _generarNumerosViajesRadio(cantidad);
+      final numerosViaje = await _generarNumerosViajesRadio(cantidad);
 
       final batch = db.batch();
 
@@ -204,9 +202,8 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
         final travelId = travelRef.id;
         final numeroViajeRadio = numerosViaje[i];
 
-        final clienteServicio = cantidad > 1
-            ? '$cliente (${i + 1} de $cantidad)'
-            : cliente;
+        final clienteServicio =
+            cantidad > 1 ? '$cliente (${i + 1} de $cantidad)' : cliente;
 
         const ordinales = [
           'primer',
@@ -221,9 +218,8 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           'décimo',
         ];
 
-        final barrioServicio = cantidad > 1
-            ? '$barrio, ${ordinales[i]} servicio'
-            : barrio;
+        final barrioServicio =
+            cantidad > 1 ? '$barrio, ${ordinales[i]} servicio' : barrio;
 
         travelIds.add(travelId);
 
@@ -296,35 +292,36 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
       for (int i = 0; i < travelIds.length; i++) {
         final travelId = travelIds[i];
 
-        final clienteServicio = cantidad > 1
-            ? '$cliente (${i + 1} de $cantidad)'
-            : cliente;
+        final clienteServicio =
+            cantidad > 1 ? '$cliente (${i + 1} de $cantidad)' : cliente;
         try {
-          final respuesta = await http.post(
-            url,
-            headers: {
-              'Content-Type': 'application/json',
-              'x-metax-secret': 'para_enviar_notificaciones_2026_metax_user',
-            },
-            body: jsonEncode({
-              'serviceId': travelId,
-              'cliente': clienteServicio,
-              'barrio': barrio,
-              'direccion': direccion,
-              'celular': celular,
-              'metodo_pago': metodoPago,
-              'requerimientos': requerimientos,
-              'soloVip': soloVip,
-              'dejarDineroPorteria': dejarDineroPorteria,
-              'tipo_servicio': 'radio',
-              'modoPrueba': modoPrueba,
-            }),
-          ).timeout(const Duration(seconds: 60));
+          final respuesta = await http
+              .post(
+                url,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-metax-secret':
+                      'para_enviar_notificaciones_2026_metax_user',
+                },
+                body: jsonEncode({
+                  'serviceId': travelId,
+                  'cliente': clienteServicio,
+                  'barrio': barrio,
+                  'direccion': direccion,
+                  'celular': celular,
+                  'metodo_pago': metodoPago,
+                  'requerimientos': requerimientos,
+                  'soloVip': soloVip,
+                  'dejarDineroPorteria': dejarDineroPorteria,
+                  'tipo_servicio': 'radio',
+                  'modoPrueba': modoPrueba,
+                }),
+              )
+              .timeout(const Duration(seconds: 60));
 
           final resultado = jsonDecode(respuesta.body);
 
-          if (respuesta.statusCode == 200 &&
-              resultado['ok'] == true) {
+          if (respuesta.statusCode == 200 && resultado['ok'] == true) {
             enviosConfirmados++;
           }
         } catch (e) {
@@ -345,12 +342,10 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             ? '✅ ¡Servicio de radio emitido con éxito!'
             : '✅ ¡$cantidad servicios de radio emitidos con éxito!';
       } else if (cantidad == 1) {
-        mensaje =
-        'Servicio registrado, pero no se confirmó el envío. '
+        mensaje = 'Servicio registrado, pero no se confirmó el envío. '
             'Puedes retransmitirlo desde su tarjeta.';
       } else {
-        mensaje =
-        '$cantidad servicios registrados. '
+        mensaje = '$cantidad servicios registrados. '
             '$enviosConfirmados transmisiones confirmadas. '
             '${cantidad - enviosConfirmados} sin confirmar. '
             'Puedes retransmitirlos desde sus tarjetas.';
@@ -359,8 +354,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(mensaje),
-          backgroundColor:
-          todosEnviados ? Colors.green : Colors.orange,
+          backgroundColor: todosEnviados ? Colors.green : Colors.orange,
         ),
       );
     } catch (e) {
@@ -370,12 +364,11 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             content: Text(
               servicioRegistrado
                   ? 'Servicios registrados. Verifica sus tarjetas '
-                  'antes de retransmitir.'
+                      'antes de retransmitir.'
                   : 'No se confirmó el registro. Verifica el panel '
-                  'antes de volver a lanzar. Error: $e',
+                      'antes de volver a lanzar. Error: $e',
             ),
-            backgroundColor:
-            servicioRegistrado ? Colors.orange : Colors.red,
+            backgroundColor: servicioRegistrado ? Colors.orange : Colors.red,
           ),
         );
       }
@@ -450,1154 +443,1088 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
       '📱 METAX PANEL: ancho=$anchoPantalla, esMovil=$esMovil',
     );
 
-    final formulario = Container(
-      padding: EdgeInsets.all(esMovil ? 12 : 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
+    final datosCliente = <Widget>[
+      // ACCIONES DEL CLIENTE
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (!_creandoClienteNuevo && _editingClientId == null)
+            TextButton.icon(
+              onPressed: _limpiarFormularioEdicion,
+              icon: const Icon(
+                Icons.person_add_alt_1,
+                color: Colors.blueGrey,
+              ),
+              label: const Text(
+                'Nuevo cliente',
+                style: TextStyle(
+                  color: Colors.blueGrey,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          if (_creandoClienteNuevo || _editingClientId != null) ...[
+            TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _editingClientId = null;
+                  _clienteFrecuenteSeleccionadoId = null;
+                  _creandoClienteNuevo = false;
+                  _clienteController.clear();
+                  _barrioController.clear();
+                  _direccionController.clear();
+                  _celularController.clear();
+                  _dejarDineroPorteria = false;
+                });
+              },
+              icon: const Icon(Icons.close, color: Colors.grey),
+              label: const Text(
+                'Cancelar',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: (_isSaving ||
+                      _isLoading ||
+                      _clienteController.text.trim().isEmpty ||
+                      _barrioController.text.trim().isEmpty ||
+                      _direccionController.text.trim().isEmpty ||
+                      _celularController.text.trim().isEmpty)
+                  ? null
+                  : _guardarClienteFrecuente,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.green,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : Icon(
+                      _editingClientId != null
+                          ? Icons.save_as
+                          : Icons.person_add,
+                      size: 22,
+                    ),
+              label: Text(
+                _isSaving
+                    ? 'Guardando...'
+                    : _editingClientId != null
+                        ? 'Actualizar Cliente'
+                        : 'Guardar Cliente',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _editingClientId != null
+                    ? Colors.blue[800]
+                    : Colors.green[800],
+                side: BorderSide(
+                  color: _editingClientId != null
+                      ? Colors.blue.shade700
+                      : Colors.green.shade700,
+                  width: 1.5,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                children: [
-                  Divider(color: Colors.grey.shade200),
-                  const SizedBox(height: 8),
 
-                  // ACCIONES DEL CLIENTE
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (!_creandoClienteNuevo && _editingClientId == null)
-                        TextButton.icon(
-                          onPressed: _limpiarFormularioEdicion,
-                          icon: const Icon(
-                            Icons.person_add_alt_1,
-                            color: Colors.blueGrey,
-                          ),
-                          label: const Text(
-                            'Nuevo cliente',
-                            style: TextStyle(
-                              color: Colors.blueGrey,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+      const SizedBox(height: 12),
+
+      // BUSCADOR DE CLIENTES FRECUENTES
+      if (!_creandoClienteNuevo) ...[
+        TextField(
+          controller: _buscarClienteController,
+          decoration: InputDecoration(
+            labelText: 'Buscar cliente frecuente',
+            hintText: 'Buscar por nombre o celular',
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(
+              Icons.search,
+              color: Colors.blueGrey,
+            ),
+            suffixIcon: _buscarClienteController.text.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Limpiar búsqueda',
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      setState(() {
+                        _buscarClienteController.clear();
+                      });
+                    },
+                  )
+                : null,
+          ),
+          onChanged: (valor) => setState(() {}),
+        ),
+        if (_buscarClienteController.text.trim().isNotEmpty) ...[
+          Builder(
+            builder: (context) {
+              final busqueda =
+                  _buscarClienteController.text.trim().toLowerCase();
+
+              final resultados = _listaClientesFrecuentes.where((cliente) {
+                final nombre =
+                    (cliente['cliente'] ?? '').toString().toLowerCase();
+
+                final celular = (cliente['celular'] ?? '').toString();
+
+                return nombre.contains(busqueda) || celular.contains(busqueda);
+              }).toList();
+
+              if (resultados.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'No se encontraron clientes',
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 13,
+                    ),
+                  ),
+                );
+              }
+
+              return Container(
+                constraints: const BoxConstraints(maxHeight: 220),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: resultados.length,
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, color: Colors.grey.shade200),
+                  itemBuilder: (context, index) {
+                    final cliente = resultados[index];
+                    final nombre = (cliente['cliente'] ?? '').toString();
+                    final direccion = (cliente['direccion'] ?? '').toString();
+
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.person_outline,
+                        color: Colors.blueGrey,
+                      ),
+                      title: Text(
+                        nombre,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
                         ),
-                      if (_creandoClienteNuevo || _editingClientId != null) ...[
-                        TextButton.icon(
-                          onPressed: () {
-                            setState(() {
-                              _editingClientId = null;
-                              _clienteFrecuenteSeleccionadoId = null;
-                              _creandoClienteNuevo = false;
-                              _clienteController.clear();
-                              _barrioController.clear();
-                              _direccionController.clear();
-                              _celularController.clear();
-                              _dejarDineroPorteria = false;
-                            });
-                          },
-                          icon: const Icon(Icons.close, color: Colors.grey),
-                          label: const Text(
-                            'Cancelar',
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: (_isSaving ||
-                                  _isLoading ||
-                                  _clienteController.text.trim().isEmpty ||
-                                  _barrioController.text.trim().isEmpty ||
-                                  _direccionController.text.trim().isEmpty ||
-                                  _celularController.text.trim().isEmpty)
-                              ? null
-                              : _guardarClienteFrecuente,
-                          icon: _isSaving
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.green,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Icon(
-                                  _editingClientId != null
-                                      ? Icons.save_as
-                                      : Icons.person_add,
-                                  size: 22,
-                                ),
-                          label: Text(
-                            _isSaving
-                                ? 'Guardando...'
-                                : _editingClientId != null
-                                    ? 'Actualizar Cliente'
-                                    : 'Guardar Cliente',
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: _editingClientId != null
-                                ? Colors.blue[800]
-                                : Colors.green[800],
-                            side: BorderSide(
-                              color: _editingClientId != null
-                                  ? Colors.blue.shade700
-                                  : Colors.green.shade700,
-                              width: 1.5,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 16,
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 15,
+                      ),
+                      subtitle: direccion.isNotEmpty ? Text(direccion) : null,
+                      onTap: () {
+                        _seleccionarClienteDesdeBuscador(cliente);
+                      },
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
+        const SizedBox(height: 16),
+        Builder(
+          builder: (context) {
+            final textoBusqueda =
+                _buscarClienteController.text.trim().toLowerCase();
+
+            final clientesFiltrados = textoBusqueda.isEmpty
+                ? _listaClientesFrecuentes
+                : _listaClientesFrecuentes.where((cliente) {
+                    final nombre =
+                        (cliente['cliente'] ?? '').toString().toLowerCase();
+
+                    final celular = (cliente['celular'] ?? '').toString();
+
+                    return nombre.contains(textoBusqueda) ||
+                        celular.contains(textoBusqueda);
+                  }).toList();
+
+            return _cargandoClientes
+                ? const LinearProgressIndicator()
+                : DropdownButtonFormField<String>(
+                    value: clientesFiltrados.any(
+                      (element) =>
+                          element['cliente'] == _clienteController.text,
+                    )
+                        ? clientesFiltrados.firstWhere(
+                            (element) =>
+                                element['cliente'] == _clienteController.text,
+                          )['id']
+                        : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Seleccionar Cliente Frecuente',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(
+                        Icons.person_search,
+                        color: Colors.amber,
+                      ),
+                    ),
+                    hint: const Text('-- Seleccione un cliente --'),
+                    isExpanded: true,
+                    selectedItemBuilder: (BuildContext context) {
+                      return clientesFiltrados.map<Widget>((item) {
+                        final nombreCliente =
+                            (item['cliente'] ?? '').toString();
+                        final direccion = (item['direccion'] ?? '').toString();
+
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '$nombreCliente ($direccion)',
+                            style: const TextStyle(
                               fontWeight: FontWeight.bold,
                             ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
+                        );
+                      }).toList();
+                    },
+                    items: clientesFiltrados.map((item) {
+                      final idDoc = item['id'] as String;
+                      final nombreCliente = (item['cliente'] ?? '').toString();
+                      final direccion = (item['direccion'] ?? '').toString();
 
-                  const SizedBox(height: 12),
-
-                  // BUSCADOR DE CLIENTES FRECUENTES
-                  if (!_creandoClienteNuevo) ...[
-                    TextField(
-                      controller: _buscarClienteController,
-                      decoration: InputDecoration(
-                        labelText: 'Buscar cliente frecuente',
-                        hintText: 'Buscar por nombre o celular',
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          color: Colors.blueGrey,
-                        ),
-                        suffixIcon: _buscarClienteController.text.isNotEmpty
-                            ? IconButton(
-                                tooltip: 'Limpiar búsqueda',
-                                icon: const Icon(Icons.close),
-                                onPressed: () {
-                                  setState(() {
-                                    _buscarClienteController.clear();
-                                  });
-                                },
-                              )
-                            : null,
-                      ),
-                      onChanged: (valor) => setState(() {}),
-                    ),
-                    if (_buscarClienteController.text.trim().isNotEmpty) ...[
-                      Builder(
-                        builder: (context) {
-                          final busqueda = _buscarClienteController.text
-                              .trim()
-                              .toLowerCase();
-
-                          final resultados =
-                              _listaClientesFrecuentes.where((cliente) {
-                            final nombre = (cliente['cliente'] ?? '')
-                                .toString()
-                                .toLowerCase();
-
-                            final celular =
-                                (cliente['celular'] ?? '').toString();
-
-                            return nombre.contains(busqueda) ||
-                                celular.contains(busqueda);
-                          }).toList();
-
-                          if (resultados.isEmpty) {
-                            return Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade50,
-                                border: Border.all(color: Colors.grey.shade300),
-                                borderRadius: BorderRadius.circular(8),
+                      return DropdownMenuItem<String>(
+                        value: idDoc,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '$nombreCliente ($direccion)',
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              child: const Text(
-                                'No se encontraron clientes',
-                                style: TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            );
-                          }
-
-                          return Container(
-                            constraints: const BoxConstraints(maxHeight: 220),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(color: Colors.grey.shade300),
-                              borderRadius: BorderRadius.circular(8),
                             ),
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              padding: EdgeInsets.zero,
-                              itemCount: resultados.length,
-                              separatorBuilder: (_, __) => Divider(
-                                  height: 1, color: Colors.grey.shade200),
-                              itemBuilder: (context, index) {
-                                final cliente = resultados[index];
-                                final nombre =
-                                    (cliente['cliente'] ?? '').toString();
-                                final direccion =
-                                    (cliente['direccion'] ?? '').toString();
-
-                                return ListTile(
-                                  dense: true,
-                                  leading: const Icon(
-                                    Icons.person_outline,
-                                    color: Colors.blueGrey,
-                                  ),
-                                  title: Text(
-                                    nombre,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  subtitle: direccion.isNotEmpty
-                                      ? Text(direccion)
-                                      : null,
-                                  onTap: () {
-                                    _seleccionarClienteDesdeBuscador(cliente);
-                                  },
+                            IconButton(
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                color: Colors.black54,
+                                size: 20,
+                              ),
+                              tooltip: 'Editar cliente',
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                setState(() {
+                                  _editingClientId = idDoc;
+                                  _clienteFrecuenteSeleccionadoId = idDoc;
+                                  _creandoClienteNuevo = false;
+                                  _clienteController.text = nombreCliente;
+                                  _barrioController.text = item['barrio'] ?? '';
+                                  _direccionController.text = direccion;
+                                  _celularController.text =
+                                      item['celular'] ?? '';
+                                  _dejarDineroPorteria =
+                                      item['dejarDineroPorteria'] == true;
+                                });
+                              },
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.black54,
+                                size: 20,
+                              ),
+                              tooltip: 'Eliminar cliente',
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                _confirmarYEliminarCliente(
+                                  idDoc,
+                                  nombreCliente,
                                 );
                               },
                             ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    const SizedBox(height: 16),
-                    Builder(
-                      builder: (context) {
-                        final textoBusqueda =
-                            _buscarClienteController.text.trim().toLowerCase();
-
-                        final clientesFiltrados = textoBusqueda.isEmpty
-                            ? _listaClientesFrecuentes
-                            : _listaClientesFrecuentes.where((cliente) {
-                                final nombre = (cliente['cliente'] ?? '')
-                                    .toString()
-                                    .toLowerCase();
-
-                                final celular =
-                                    (cliente['celular'] ?? '').toString();
-
-                                return nombre.contains(textoBusqueda) ||
-                                    celular.contains(textoBusqueda);
-                              }).toList();
-
-                        return _cargandoClientes
-                            ? const LinearProgressIndicator()
-                            : DropdownButtonFormField<String>(
-                                value: clientesFiltrados.any(
-                                  (element) =>
-                                      element['cliente'] ==
-                                      _clienteController.text,
-                                )
-                                    ? clientesFiltrados.firstWhere(
-                                        (element) =>
-                                            element['cliente'] ==
-                                            _clienteController.text,
-                                      )['id']
-                                    : null,
-                                decoration: const InputDecoration(
-                                  labelText: 'Seleccionar Cliente Frecuente',
-                                  border: OutlineInputBorder(),
-                                  prefixIcon: Icon(
-                                    Icons.person_search,
-                                    color: Colors.amber,
-                                  ),
-                                ),
-                                hint: const Text('-- Seleccione un cliente --'),
-                                isExpanded: true,
-                                selectedItemBuilder: (BuildContext context) {
-                                  return clientesFiltrados.map<Widget>((item) {
-                                    final nombreCliente =
-                                        (item['cliente'] ?? '').toString();
-                                    final direccion =
-                                        (item['direccion'] ?? '').toString();
-
-                                    return Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        '$nombreCliente ($direccion)',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    );
-                                  }).toList();
-                                },
-                                items: clientesFiltrados.map((item) {
-                                  final idDoc = item['id'] as String;
-                                  final nombreCliente =
-                                      (item['cliente'] ?? '').toString();
-                                  final direccion =
-                                      (item['direccion'] ?? '').toString();
-
-                                  return DropdownMenuItem<String>(
-                                    value: idDoc,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '$nombreCliente ($direccion)',
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.edit_outlined,
-                                            color: Colors.black54,
-                                            size: 20,
-                                          ),
-                                          tooltip: 'Editar cliente',
-                                          onPressed: () {
-                                            Navigator.of(context).pop();
-                                            setState(() {
-                                              _editingClientId = idDoc;
-                                              _clienteFrecuenteSeleccionadoId =
-                                                  idDoc;
-                                              _creandoClienteNuevo = false;
-                                              _clienteController.text =
-                                                  nombreCliente;
-                                              _barrioController.text =
-                                                  item['barrio'] ?? '';
-                                              _direccionController.text =
-                                                  direccion;
-                                              _celularController.text =
-                                                  item['celular'] ?? '';
-                                              _dejarDineroPorteria =
-                                                  item['dejarDineroPorteria'] ==
-                                                      true;
-                                            });
-                                          },
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.black54,
-                                            size: 20,
-                                          ),
-                                          tooltip: 'Eliminar cliente',
-                                          onPressed: () {
-                                            Navigator.of(context).pop();
-                                            _confirmarYEliminarCliente(
-                                              idDoc,
-                                              nombreCliente,
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                                onChanged: (String? nuevoId) {
-                                  if (nuevoId == null) return;
-
-                                  final clienteEncontrado =
-                                      _listaClientesFrecuentes.firstWhere(
-                                    (element) => element['id'] == nuevoId,
-                                    orElse: () => {},
-                                  );
-
-                                  if (clienteEncontrado.isNotEmpty) {
-                                    setState(() {
-                                      _clienteFrecuenteSeleccionadoId = nuevoId;
-                                      _creandoClienteNuevo = false;
-                                      _editingClientId = null;
-
-                                      _clienteController.text =
-                                          clienteEncontrado['cliente'] ?? '';
-                                      _barrioController.text =
-                                          clienteEncontrado['barrio'] ?? '';
-                                      _direccionController.text =
-                                          clienteEncontrado['direccion'] ?? '';
-                                      _celularController.text =
-                                          clienteEncontrado['celular'] ?? '';
-                                      _dejarDineroPorteria = clienteEncontrado[
-                                              'dejarDineroPorteria'] ==
-                                          true;
-                                    });
-                                  }
-                                },
-                              );
-                      },
-                    ),
-                  ],
-
-                  const SizedBox(height: 16),
-
-                  // CAMPOS DE NUEVO CLIENTE O EDICIÓN
-                  if (_creandoClienteNuevo || _editingClientId != null) ...[
-                    TextFormField(
-                      controller: _clienteController,
-                      onChanged: (value) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre del Cliente',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.person),
-                      ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Campo obligatorio'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _barrioController,
-                      onChanged: (value) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Barrio / Sector',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.location_city),
-                      ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Campo obligatorio'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _direccionController,
-                      onChanged: (value) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Dirección Exacta o Referencia',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.home),
-                      ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Campo obligatorio'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _celularController,
-                      onChanged: (value) => setState(() {}),
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Número de Celular',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.phone),
-                      ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Campo obligatorio'
-                          : null,
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // DATOS DEL CLIENTE SELECCIONADO
-                  if (!_creandoClienteNuevo &&
-                      _editingClientId == null &&
-                      _clienteFrecuenteSeleccionadoId != null) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Colors.grey.shade300,
+                          ],
                         ),
-                      ),
+                      );
+                    }).toList(),
+                    onChanged: (String? nuevoId) {
+                      if (nuevoId == null) return;
+
+                      final clienteEncontrado =
+                          _listaClientesFrecuentes.firstWhere(
+                        (element) => element['id'] == nuevoId,
+                        orElse: () => {},
+                      );
+
+                      if (clienteEncontrado.isNotEmpty) {
+                        setState(() {
+                          _clienteFrecuenteSeleccionadoId = nuevoId;
+                          _creandoClienteNuevo = false;
+                          _editingClientId = null;
+
+                          _clienteController.text =
+                              clienteEncontrado['cliente'] ?? '';
+                          _barrioController.text =
+                              clienteEncontrado['barrio'] ?? '';
+                          _direccionController.text =
+                              clienteEncontrado['direccion'] ?? '';
+                          _celularController.text =
+                              clienteEncontrado['celular'] ?? '';
+                          _dejarDineroPorteria =
+                              clienteEncontrado['dejarDineroPorteria'] == true;
+                        });
+                      }
+                    },
+                  );
+          },
+        ),
+      ],
+
+      const SizedBox(height: 16),
+
+      // CAMPOS DE NUEVO CLIENTE O EDICIÓN
+      if (_creandoClienteNuevo || _editingClientId != null) ...[
+        TextFormField(
+          controller: _clienteController,
+          onChanged: (value) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Nombre del Cliente',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.person),
+          ),
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Campo obligatorio' : null,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _barrioController,
+          onChanged: (value) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Barrio / Sector',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.location_city),
+          ),
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Campo obligatorio' : null,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _direccionController,
+          onChanged: (value) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Dirección Exacta o Referencia',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.home),
+          ),
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Campo obligatorio' : null,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _celularController,
+          onChanged: (value) => setState(() {}),
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'Número de Celular',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.phone),
+          ),
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Campo obligatorio' : null,
+        ),
+        const SizedBox(height: 24),
+      ],
+
+      // DATOS DEL CLIENTE SELECCIONADO
+      if (!_creandoClienteNuevo &&
+          _editingClientId == null &&
+          _clienteFrecuenteSeleccionadoId != null) ...[
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: Colors.grey.shade300,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: Colors.blueGrey.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      color: Colors.blueGrey.shade700,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Cliente seleccionado',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _clienteController.text,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              Divider(color: Colors.grey.shade200),
+
+              _datoClienteRadio(
+                icono: Icons.location_city_outlined,
+                titulo: 'Barrio / Sector',
+                valor: _barrioController.text,
+              ),
+
+              const SizedBox(height: 10),
+
+              _datoClienteRadio(
+                icono: Icons.home_outlined,
+                titulo: 'Dirección',
+                valor: _direccionController.text,
+              ),
+
+              const SizedBox(height: 10),
+
+              _datoClienteRadio(
+                icono: Icons.phone_outlined,
+                titulo: 'Celular',
+                valor: _celularController.text,
+              ),
+
+              const SizedBox(height: 16),
+
+              // INFORMACIÓN DE PORTERÍA
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _dejarDineroPorteria
+                      ? Colors.orange.shade50
+                      : Colors.green.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _dejarDineroPorteria
+                        ? Colors.orange.shade200
+                        : Colors.green.shade200,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _dejarDineroPorteria
+                          ? Icons.account_balance_wallet_outlined
+                          : Icons.check_circle_outline,
+                      color: _dejarDineroPorteria
+                          ? Colors.orange.shade800
+                          : Colors.green.shade700,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(13),
-                                decoration: BoxDecoration(
-                                  color: Colors.blueGrey.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.person_outline_rounded,
-                                  color: Colors.blueGrey.shade700,
-                                  size: 30,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Cliente seleccionado',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      _clienteController.text,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.check_circle_outline,
-                                          color: Colors.green.shade700,
-                                          size: 14,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Expanded(
-                                          child: Text(
-                                            'Cliente frecuente',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Colors.green.shade700,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          Divider(color: Colors.grey.shade200),
-
-                          const SizedBox(height: 8),
-
-                          _datoClienteRadio(
-                            icono: Icons.location_city_outlined,
-                            titulo: 'Barrio / Sector',
-                            valor: _barrioController.text,
-                          ),
-
-                          const SizedBox(height: 10),
-
-                          _datoClienteRadio(
-                            icono: Icons.home_outlined,
-                            titulo: 'Dirección',
-                            valor: _direccionController.text,
-                          ),
-
-                          const SizedBox(height: 10),
-
-                          _datoClienteRadio(
-                            icono: Icons.phone_outlined,
-                            titulo: 'Celular',
-                            valor: _celularController.text,
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          // INFORMACIÓN DE PORTERÍA
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
+                          Text(
+                            _dejarDineroPorteria
+                                ? 'Pago en portería'
+                                : 'Sin pago en portería',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
                               color: _dejarDineroPorteria
-                                  ? Colors.orange.shade50
-                                  : Colors.green.shade50,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: _dejarDineroPorteria
-                                    ? Colors.orange.shade200
-                                    : Colors.green.shade200,
-                              ),
+                                  ? Colors.orange.shade800
+                                  : Colors.green.shade700,
                             ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _dejarDineroPorteria
-                                      ? Icons.account_balance_wallet_outlined
-                                      : Icons.check_circle_outline,
-                                  color: _dejarDineroPorteria
-                                      ? Colors.orange.shade800
-                                      : Colors.green.shade700,
-                                  size: 25,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _dejarDineroPorteria
-                                            ? 'Pago en portería'
-                                            : 'Sin pago en portería',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                          color: _dejarDineroPorteria
-                                              ? Colors.orange.shade800
-                                              : Colors.green.shade700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        _dejarDineroPorteria
-                                            ? 'El conductor debe dejar \$1.000.'
-                                            : 'No se requiere dejar dinero.',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: _dejarDineroPorteria
-                                              ? Colors.orange.shade800
-                                              : Colors.green.shade700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _dejarDineroPorteria
+                                ? 'El conductor debe dejar \$1.000.'
+                                : 'No se requiere dejar dinero.',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: _dejarDineroPorteria
+                                  ? Colors.orange.shade800
+                                  : Colors.green.shade700,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (_creandoClienteNuevo || _editingClientId != null)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text(
-                        'El conductor debe dejar \$1.000 en portería',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        'Marque esta opción únicamente cuando aplique.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      value: _dejarDineroPorteria,
-                      onChanged: (valor) {
-                        setState(() {
-                          _dejarDineroPorteria = valor ?? false;
-                        });
-                      },
-                    ),
-
-                  const SizedBox(height: 24),
-
-                  // SOLICITAR SERVICIO
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.grey.shade300,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Selecciona las condiciones del servicio.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // FORMA DE PAGO
-                        const Text(
-                          'Forma de pago',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final opciones = <String, IconData>{
-                              'Efectivo': Icons.payments_outlined,
-                              'Nequi': Icons.phone_android_rounded,
-                              'Daviplata':
-                                  Icons.account_balance_wallet_outlined,
-                              'Llave': Icons.key_rounded,
-                            };
-
-                            final columnas =
-                                constraints.maxWidth >= 320 ? 4 : 2;
-
-                            final ancho =
-                                (constraints.maxWidth - ((columnas - 1) * 8)) /
-                                    columnas;
-
-                            return Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: opciones.entries.map((opcion) {
-                                final seleccionado =
-                                    _metodoPagoSeleccionado == opcion.key;
-
-                                final color = seleccionado
-                                    ? Colors.green.shade700
-                                    : Colors.blueGrey.shade600;
-
-                                return SizedBox(
-                                  width: ancho,
-                                  child: Material(
-                                    color: seleccionado
-                                        ? Colors.green.shade50
-                                        : Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                      side: BorderSide(
-                                        color: seleccionado
-                                            ? Colors.green.shade600
-                                            : Colors.grey.shade300,
-                                      ),
-                                    ),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: () {
-                                        setState(() {
-                                          _metodoPagoSeleccionado = opcion.key;
-                                        });
-                                      },
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 12,
-                                          horizontal: 3,
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            Icon(
-                                              opcion.value,
-                                              color: color,
-                                              size: 23,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              opcion.key,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: color,
-                                                fontWeight: seleccionado
-                                                    ? FontWeight.bold
-                                                    : FontWeight.w500,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            );
-                          },
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        Divider(color: Colors.grey.shade200),
-
-                        const SizedBox(height: 10),
-
-                        // REQUERIMIENTOS ESPECIALES
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Requerimientos especiales',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            if (_requerimientosSeleccionados.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.shade50,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '${_requerimientosSeleccionados.length}',
-                                  style: TextStyle(
-                                    color: Colors.green.shade700,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 4),
-
-                        Text(
-                          'Selecciona únicamente los que apliquen.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final requerimientos =
-                                <String, Map<String, dynamic>>{
-                              'Con Baúl': {
-                                'titulo': 'Baúl',
-                                'icono': Icons.luggage_outlined,
-                                'color': Colors.blue.shade700,
-                              },
-                              'Con Portabicicletas': {
-                                'titulo': 'Bicicletas',
-                                'icono': Icons.pedal_bike_rounded,
-                                'color': Colors.teal.shade700,
-                              },
-                              'Pasajero con Silla de ruedas': {
-                                'titulo': 'Silla de ruedas',
-                                'icono': Icons.accessible_rounded,
-                                'color': Colors.purple.shade700,
-                              },
-                              'Transportan Mascotas': {
-                                'titulo': 'Mascotas',
-                                'icono': Icons.pets_rounded,
-                                'color': Colors.orange.shade800,
-                              },
-                              'Con Aire acondicionado': {
-                                'titulo': 'Aire acond.',
-                                'icono': Icons.ac_unit_rounded,
-                                'color': Colors.lightBlue.shade700,
-                              },
-                              'Con Cables de inicio': {
-                                'titulo': 'Cables de inicio',
-                                'icono': Icons.electrical_services,
-                                'color': Colors.red.shade700,
-                              },
-                              'Con Compresor': {
-                                'titulo': 'Compresor',
-                                'icono': Icons.speed_rounded,
-                                'color': Colors.deepOrange.shade700,
-                              },
-                              'Con vidrios polarizados': {
-                                'titulo': 'Polarizados',
-                                'icono': Icons.directions_car_outlined,
-                                'color': Colors.blueGrey.shade800,
-                              },
-                              'LLevar sencíllo': {
-                                'titulo': 'Sencillo',
-                                'icono': Icons.monetization_on_outlined,
-                                'color': Colors.green.shade700,
-                              },
-                              'Servicio Administrativo. Sin recargos': {
-                                'titulo': 'Servicio administrativo',
-                                'icono': Icons.admin_panel_settings_outlined,
-                                'color': Colors.green.shade700,
-                              },
-                            };
-
-                            final int columnas = constraints.maxWidth >= 390
-                                ? 5
-                                : constraints.maxWidth >= 300
-                                    ? 4
-                                    : constraints.maxWidth >= 225
-                                        ? 3
-                                        : 2;
-
-                            const double espacio = 5;
-
-                            final double ancho = (constraints.maxWidth -
-                                    ((columnas - 1) * espacio)) /
-                                columnas;
-
-                            return Wrap(
-                              spacing: espacio,
-                              runSpacing: espacio,
-                              children: requerimientos.entries.map((opcion) {
-                                final seleccionado =
-                                    _requerimientosSeleccionados
-                                        .contains(opcion.key);
-
-                                final colorIcono =
-                                    opcion.value['color'] as Color;
-
-                                return SizedBox(
-                                  width: ancho,
-                                  child: Material(
-                                    color: seleccionado
-                                        ? Colors.green.shade50
-                                        : Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: BorderSide(
-                                        color: seleccionado
-                                            ? Colors.green.shade600
-                                            : Colors.grey.shade300,
-                                        width: seleccionado ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          if (seleccionado) {
-                                            _requerimientosSeleccionados
-                                                .remove(opcion.key);
-                                          } else {
-                                            _requerimientosSeleccionados
-                                                .add(opcion.key);
-                                          }
-                                        });
-                                      },
-                                      child: Stack(
-                                        children: [
-                                          Container(
-                                            width: double.infinity,
-                                            constraints: const BoxConstraints(
-                                              minHeight: 64,
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 3,
-                                              vertical: 7,
-                                            ),
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  opcion.value['icono']
-                                                      as IconData,
-                                                  color: colorIcono,
-                                                  size: 22,
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  opcion.value['titulo']
-                                                      as String,
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    height: 1.1,
-                                                    color: seleccionado
-                                                        ? Colors.green.shade800
-                                                        : Colors.grey.shade800,
-                                                    fontWeight: seleccionado
-                                                        ? FontWeight.bold
-                                                        : FontWeight.w500,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          if (seleccionado)
-                                            Positioned(
-                                              top: 3,
-                                              right: 3,
-                                              child: Icon(
-                                                Icons.check_circle,
-                                                color: Colors.green.shade700,
-                                                size: 13,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ),
-            ),
-
-            Divider(color: Colors.grey.shade200),
-            const SizedBox(height: 8),
-
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: false,
-              activeColor: Colors.amber.shade800,
-              secondary: Image.asset(
-                'assets/insignia_vip.png',
-                width: 60,
-                height: 50,
-                fit: BoxFit.contain,
-              ),
-              title: const Text(
-                'Solo Meta X VIP',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-              value: _soloVip,
-              onChanged: _isLoading
-                  ? null
-                  : (valor) {
-                      setState(() {
-                        _soloVip = valor ?? false;
-                      });
-                    },
-            ),
-
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Cantidad de servicios',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: _isLoading || _cantidadServicios <= 1
-                          ? null
-                          : () {
-                        setState(() => _cantidadServicios--);
-                      },
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    Text(
-                      '$_cantidadServicios',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _isLoading || _cantidadServicios >= 10
-                          ? null
-                          : () {
-                        setState(() => _cantidadServicios++);
-                      },
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
                   ],
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (_creandoClienteNuevo || _editingClientId != null)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text(
+            'El conductor debe dejar \$1.000 en portería',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+          subtitle: const Text(
+            'Marque esta opción únicamente cuando aplique.',
+            style: TextStyle(fontSize: 12),
+          ),
+          value: _dejarDineroPorteria,
+          onChanged: (valor) {
+            setState(() {
+              _dejarDineroPorteria = valor ?? false;
+            });
+          },
+        ),
 
-            const SizedBox(height: 8),
+      const SizedBox(height: 24),
+    ];
 
-            // LANZAR SERVICIO
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: (_isLoading ||
-                        _isSaving ||
-                        _clienteController.text.trim().isEmpty ||
-                        _barrioController.text.trim().isEmpty ||
-                        _direccionController.text.trim().isEmpty ||
-                        _celularController.text.trim().isEmpty)
-                    ? null
-                    : _enviarSolicitudRadio,
-                icon: _isLoading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.podcasts_rounded,
-                        size: 24,
-                      ),
-                label: Text(
-                  _isLoading
-                      ? 'Transmitiendo...'
-                      : _cantidadServicios == 1
-                      ? 'Lanzar servicio'
-                      : 'Lanzar $_cantidadServicios servicios',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade700,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.shade200,
-                  disabledForegroundColor: Colors.grey.shade500,
-                  elevation: 0,
-                  minimumSize: const Size(
-                    double.infinity,
-                    52,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+    final condicionesServicio = <Widget>[
+      // SOLICITAR SERVICIO
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.grey.shade300,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // FORMA DE PAGO
+            const Text(
+              'Forma de pago',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
               ),
             ),
 
             const SizedBox(height: 10),
 
-            Center(
-              child: Text(
-                'El servicio se transmitirá a los conductores.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.grey.shade600,
-                ),
-              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final opciones = <String, IconData>{
+                  'Efectivo': Icons.payments_outlined,
+                  'Nequi': Icons.phone_android_rounded,
+                  'Daviplata': Icons.account_balance_wallet_outlined,
+                  'Llave': Icons.key_rounded,
+                };
+
+                final columnas = constraints.maxWidth >= 320 ? 4 : 2;
+
+                final ancho =
+                    (constraints.maxWidth - ((columnas - 1) * 8)) / columnas;
+
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: opciones.entries.map((opcion) {
+                    final seleccionado = _metodoPagoSeleccionado == opcion.key;
+
+                    final color = seleccionado
+                        ? Colors.green.shade700
+                        : Colors.blueGrey.shade600;
+
+                    return SizedBox(
+                      width: ancho,
+                      child: Material(
+                        color:
+                            seleccionado ? Colors.green.shade50 : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: BorderSide(
+                            color: seleccionado
+                                ? Colors.green.shade600
+                                : Colors.grey.shade300,
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () {
+                            setState(() {
+                              _metodoPagoSeleccionado = opcion.key;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                              horizontal: 2,
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  opcion.value,
+                                  color: color,
+                                  size: 16,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  opcion.key,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: color,
+                                    fontWeight: seleccionado
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
             ),
+
+            Divider(color: Colors.grey.shade200),
+
+            // REQUERIMIENTOS ESPECIALES
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Requerimientos especiales',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (_requerimientosSeleccionados.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${_requerimientosSeleccionados.length}',
+                      style: TextStyle(
+                        color: Colors.green.shade700,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+
             const SizedBox(height: 4),
+
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final requerimientos = <String, Map<String, dynamic>>{
+                  'Con Baúl': {
+                    'titulo': 'Baúl',
+                    'icono': Icons.luggage_outlined,
+                    'color': Colors.blue.shade700,
+                  },
+                  'Con Portabicicletas': {
+                    'titulo': 'Bicicletas',
+                    'icono': Icons.pedal_bike_rounded,
+                    'color': Colors.teal.shade700,
+                  },
+                  'Pasajero con Silla de ruedas': {
+                    'titulo': 'Silla de ruedas',
+                    'icono': Icons.accessible_rounded,
+                    'color': Colors.purple.shade700,
+                  },
+                  'Transportan Mascotas': {
+                    'titulo': 'Mascotas',
+                    'icono': Icons.pets_rounded,
+                    'color': Colors.orange.shade800,
+                  },
+                  'Con Aire acondicionado': {
+                    'titulo': 'Aire acond.',
+                    'icono': Icons.ac_unit_rounded,
+                    'color': Colors.lightBlue.shade700,
+                  },
+                  'Con Cables de inicio': {
+                    'titulo': 'Cables de inicio',
+                    'icono': Icons.electrical_services,
+                    'color': Colors.red.shade700,
+                  },
+                  'Con Compresor': {
+                    'titulo': 'Compresor',
+                    'icono': Icons.speed_rounded,
+                    'color': Colors.deepOrange.shade700,
+                  },
+                  'Con vidrios polarizados': {
+                    'titulo': 'Polarizados',
+                    'icono': Icons.directions_car_outlined,
+                    'color': Colors.blueGrey.shade800,
+                  },
+                  'LLevar sencíllo': {
+                    'titulo': 'Sencillo',
+                    'icono': Icons.monetization_on_outlined,
+                    'color': Colors.green.shade700,
+                  },
+                  'Servicio Administrativo. Sin recargos': {
+                    'titulo': 'Servicio administrativo',
+                    'icono': Icons.admin_panel_settings_outlined,
+                    'color': Colors.green.shade700,
+                  },
+                };
+
+                final int columnas = constraints.maxWidth >= 390
+                    ? 5
+                    : constraints.maxWidth >= 300
+                        ? 4
+                        : constraints.maxWidth >= 225
+                            ? 3
+                            : 2;
+
+                const double espacio = 5;
+
+                final double ancho =
+                    (constraints.maxWidth - ((columnas - 1) * espacio)) /
+                        columnas;
+
+                return Wrap(
+                  spacing: espacio,
+                  runSpacing: espacio,
+                  children: requerimientos.entries.map((opcion) {
+                    final seleccionado =
+                        _requerimientosSeleccionados.contains(opcion.key);
+
+                    final colorIcono = opcion.value['color'] as Color;
+
+                    return SizedBox(
+                      width: ancho,
+                      child: Material(
+                        color:
+                            seleccionado ? Colors.green.shade50 : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                            color: seleccionado
+                                ? Colors.green.shade600
+                                : Colors.grey.shade300,
+                            width: seleccionado ? 1.5 : 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () {
+                            setState(() {
+                              if (seleccionado) {
+                                _requerimientosSeleccionados.remove(opcion.key);
+                              } else {
+                                _requerimientosSeleccionados.add(opcion.key);
+                              }
+                            });
+                          },
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                constraints: const BoxConstraints(
+                                  minHeight: 64,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                  vertical: 7,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      opcion.value['icono'] as IconData,
+                                      color: colorIcono,
+                                      size: 22,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      opcion.value['titulo'] as String,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        height: 1.1,
+                                        color: seleccionado
+                                            ? Colors.green.shade800
+                                            : Colors.grey.shade800,
+                                        fontWeight: seleccionado
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (seleccionado)
+                                Positioned(
+                                  top: 3,
+                                  right: 3,
+                                  child: Icon(
+                                    Icons.check_circle,
+                                    color: Colors.green.shade700,
+                                    size: 13,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
           ],
         ),
       ),
-    );
+      const SizedBox(height: 10),
 
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: false,
+        activeColor: Colors.amber.shade800,
+        secondary: Image.asset(
+          'assets/insignia_vip.png',
+          width: 60,
+          height: 50,
+          fit: BoxFit.contain,
+        ),
+        title: const Text(
+          'Solo Meta X VIP',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        value: _soloVip,
+        onChanged: _isLoading
+            ? null
+            : (valor) {
+                setState(() {
+                  _soloVip = valor ?? false;
+                });
+              },
+      ),
+
+      const SizedBox(height: 8),
+    ];
+
+    final accionesServicio = <Widget>[
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Cantidad de servicios',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: _isLoading || _cantidadServicios <= 1
+                    ? null
+                    : () {
+                        setState(() => _cantidadServicios--);
+                      },
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                '$_cantidadServicios',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              IconButton(
+                onPressed: _isLoading || _cantidadServicios >= 10
+                    ? null
+                    : () {
+                        setState(() => _cantidadServicios++);
+                      },
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 8),
+
+      // LANZAR SERVICIO
+      SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: (_isLoading ||
+                  _isSaving ||
+                  _clienteController.text.trim().isEmpty ||
+                  _barrioController.text.trim().isEmpty ||
+                  _direccionController.text.trim().isEmpty ||
+                  _celularController.text.trim().isEmpty)
+              ? null
+              : _enviarSolicitudRadio,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Icon(
+                  Icons.podcasts_rounded,
+                  size: 24,
+                ),
+          label: Text(
+            _isLoading
+                ? 'Transmitiendo...'
+                : _cantidadServicios == 1
+                    ? 'Lanzar servicio'
+                    : 'Lanzar $_cantidadServicios servicios',
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.green.shade700,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: Colors.grey.shade200,
+            disabledForegroundColor: Colors.grey.shade500,
+            elevation: 0,
+            minimumSize: const Size(
+              double.infinity,
+              52,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+
+      const SizedBox(height: 10),
+
+      Center(
+        child: Text(
+          'El servicio se transmitirá a los conductores.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.grey.shade600,
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+    ];
+
+    Widget panelRadio(List<Widget> contenido) {
+      return Container(
+        padding: EdgeInsets.all(esMovil ? 12 : 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.grey.withOpacity(0.1),
+              blurRadius: 10,
+              spreadRadius: 2,
+            ),
+          ],
+        ),
+        child: ListView(children: contenido),
+      );
+    }
+
+    final formulario = Form(
+      key: _formKey,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 560) {
+            return panelRadio([
+              ...datosCliente,
+              ...condicionesServicio,
+              ...accionesServicio,
+            ]);
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 28,
+                child: panelRadio(condicionesServicio),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 30,
+                child: panelRadio([
+                  ...datosCliente,
+                  ...accionesServicio,
+                ]),
+              ),
+            ],
+          );
+        },
+      ),
+    );
     final servicios = _ServiciosEnVivoPanel(
       puedeSancionar: puedeSancionar,
       onRelanzarServicio: _relanzarServicioExistente,
@@ -1611,7 +1538,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
       menuHamburguesa: true,
       content: LayoutBuilder(
         builder: (context, constraints) {
-          final bool pantallaCompacta = constraints.maxWidth < 850;
+          final bool pantallaCompacta = constraints.maxWidth < 1100;
 
           final colorPrincipal = Theme.of(context).primaryColor;
 
@@ -1821,12 +1748,12 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              flex: 2,
+                              flex: 58,
                               child: formulario,
                             ),
                             const SizedBox(width: 16),
                             Expanded(
-                              flex: 3,
+                              flex: 42,
                               child: servicios,
                             ),
                           ],
@@ -1855,11 +1782,11 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           ),
           child: Icon(
             icono,
-            size: 19,
+            size: 14,
             color: Colors.blueGrey.shade600,
           ),
         ),
-        const SizedBox(width: 11),
+        const SizedBox(width: 5),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1871,13 +1798,14 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                   color: Colors.grey.shade600,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 valor.isEmpty ? 'No registrado' : valor,
-                style: TextStyle(
-                  fontSize: 13,
+                style: const TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade900,
+                  color: Colors.black,
+                  height: 1.2
                 ),
               ),
             ],
@@ -2068,8 +1996,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           .get();
 
       final travelData = travelDoc.data() ?? {};
-      final clienteServicio =
-      (travelData['cliente'] ?? cliente).toString();
+      final clienteServicio = (travelData['cliente'] ?? cliente).toString();
 
       final metodoPago = (travelData['metodo_pago'] ?? 'Efectivo').toString();
 
@@ -2738,9 +2665,9 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
   Future<bool>? _vehiculoVipFuture;
 
   Future<bool> _consultarVehiculoVip(
-      String idDriver,
-      String placaVehiculo,
-      ) async {
+    String idDriver,
+    String placaVehiculo,
+  ) async {
     try {
       final doc = await FirebaseFirestore.instance
           .collection('Drivers')
@@ -2757,14 +2684,11 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
   }
 
   void _prepararVehiculoVip(
-      String idDriver,
-      String placaVehiculo,
-      ) {
+    String idDriver,
+    String placaVehiculo,
+  ) {
     final id = idDriver.trim();
-    final placa = placaVehiculo
-        .replaceAll('-', '')
-        .trim()
-        .toUpperCase();
+    final placa = placaVehiculo.replaceAll('-', '').trim().toUpperCase();
 
     final clave = '$id/$placa';
 
@@ -2772,9 +2696,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
 
     _vehiculoVipConsultado = clave;
 
-    _vehiculoVipFuture = id.isEmpty || placa.isEmpty
-        ? null
-        : _consultarVehiculoVip(id, placa);
+    _vehiculoVipFuture =
+        id.isEmpty || placa.isEmpty ? null : _consultarVehiculoVip(id, placa);
   }
 
   Future<int?> _consultarNumeroViajes(String idDriver) async {
@@ -3663,9 +3586,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: soloVip
-              ? const Color(0xFFD4AF37)
-              : statusColor.withOpacity(0.35),
+          color:
+              soloVip ? const Color(0xFFD4AF37) : statusColor.withOpacity(0.35),
           width: soloVip ? 2.0 : 1.0,
         ),
       ),
@@ -3810,7 +3732,8 @@ class _ServicioEnVivoCardState extends State<_ServicioEnVivoCard> {
                                   key: ValueKey(_vehiculoVipConsultado),
                                   future: _vehiculoVipFuture,
                                   builder: (context, snapshot) {
-                                    if (snapshot.connectionState != ConnectionState.done ||
+                                    if (snapshot.connectionState !=
+                                            ConnectionState.done ||
                                         snapshot.data != true) {
                                       return const SizedBox.shrink();
                                     }

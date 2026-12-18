@@ -12,6 +12,29 @@
   <!-- No references to service workers or undefined variables -->
 </head>
 <body>
+<script>
+  window.addEventListener('wheel', function (event) {
+    if (!event.ctrlKey || event.deltaY === 0) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    window.dispatchEvent(new CustomEvent('metax-zoom', {
+      detail: event.deltaY < 0 ? 'aumentar' : 'reducir'
+    }));
+  }, { passive: false, capture: true });
+
+  window.addEventListener('keydown', function (event) {
+    if (event.ctrlKey && event.key === '0') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      window.dispatchEvent(new CustomEvent('metax-zoom', {
+        detail: 'restablecer'
+      }));
+    }
+  }, true);
+</script>
 <script src="main.dart.js" type="application/javascript"></script>
 </body>
 </html>
