@@ -247,13 +247,43 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
     required String driverId,
     required String placa,
   }) async {
+    final db = FirebaseFirestore.instance;
 
-    await FirebaseFirestore.instance
-        .collection("Drivers")
-        .doc(driverId)
-        .collection("vehiculos")
-        .doc(placa)
-        .delete();
+    final driverRef = db.collection('Drivers').doc(driverId);
+
+    final vehiculoRef = driverRef
+        .collection('vehiculos')
+        .doc(placa);
+
+    final placaRef = db
+        .collection('Placas')
+        .doc(placa.trim().toUpperCase());
+
+    await db.runTransaction((tx) async {
+      final driverSnap = await tx.get(driverRef);
+      final placaSnap = await tx.get(placaRef);
+
+      if (!driverSnap.exists) {
+        throw Exception('El conductor no existe');
+      }
+
+      if (driverSnap.data()?['vehiculoActivoId'] == placa) {
+        throw Exception('No se puede eliminar el vehículo activo');
+      }
+
+      final activeDriverId =
+      (placaSnap.data()?['activeDriverId'] ?? '').toString();
+
+      if (placaSnap.exists && activeDriverId == driverId) {
+        tx.set(placaRef, {
+          'activeDriverId': '',
+          'activeSince': FieldValue.delete(),
+          'lastHeartbeat': FieldValue.delete(),
+        }, SetOptions(merge: true));
+      }
+
+      tx.delete(vehiculoRef);
+    });
   }
 
   Future<void> confirmarEliminarVehiculo(
