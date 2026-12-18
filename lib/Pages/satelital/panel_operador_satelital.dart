@@ -1174,7 +1174,7 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
                     'color': Colors.blue.shade700,
                   },
                   'Con Portabicicletas': {
-                    'titulo': 'Bicicletas',
+                    'titulo': 'Porta Bicicletas',
                     'icono': Icons.pedal_bike_rounded,
                     'color': Colors.teal.shade700,
                   },
@@ -1509,14 +1509,14 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                flex: 28,
-                child: panelRadio(condicionesServicio),
+                flex: 30,
+                child: panelRadio(datosCliente),
               ),
               const SizedBox(width: 12),
               Expanded(
-                flex: 30,
+                flex: 28,
                 child: panelRadio([
-                  ...datosCliente,
+                  ...condicionesServicio,
                   ...accionesServicio,
                 ]),
               ),
