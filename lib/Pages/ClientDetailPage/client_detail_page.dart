@@ -13,6 +13,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/client_provider.dart';
 import '../../providers/operador_provider.dart';
 import '../../src/color.dart';
+import '../../common/floating_image_viewer.dart';
 
 class ClientDetailPage extends StatefulWidget {
 
@@ -25,6 +26,31 @@ class ClientDetailPage extends StatefulWidget {
 }
 
 class _ClientDetailPageState extends State<ClientDetailPage> {
+
+  OverlayEntry? _imageOverlay;
+
+  void _cerrarVisorImagen() {
+    final overlay = _imageOverlay;
+    _imageOverlay = null;
+    overlay?.remove();
+    overlay?.dispose();
+  }
+
+  void _openFloatingViewer(String imageUrl) {
+    if (!mounted || imageUrl.trim().isEmpty) return;
+
+    _cerrarVisorImagen();
+
+    final entry = OverlayEntry(
+      builder: (_) => FloatingImageViewer(
+        imageUrl: imageUrl,
+        onClose: _cerrarVisorImagen,
+      ),
+    );
+
+    _imageOverlay = entry;
+    Overlay.of(context).insert(entry);
+  }
   final ClientProvider _clientProviderr = ClientProvider();
   bool isDocumentodeidentidadVisible = false;
   bool isComunicacionNotificacionesVisible = false;
@@ -68,12 +94,16 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
 
   @override
   void dispose() {
+    _cerrarVisorImagen();
+
     for (final c in _controllers.values) {
       c.dispose();
     }
+
     for (final f in _focusNodes.values) {
       f.dispose();
     }
+
     super.dispose();
   }
 
@@ -2585,10 +2615,7 @@ El equipo de Metax''';
               borderRadius: BorderRadius.circular(10),
               child: (photoUrl != null && photoUrl.isNotEmpty)
                   ? GestureDetector(
-                onTap: () async {
-                  final uri = Uri.parse(photoUrl);
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                },
+                onTap: () => _openFloatingViewer(photoUrl),
                 child: Image.network(
                   photoUrl,
                   fit: BoxFit.cover,

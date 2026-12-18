@@ -218,8 +218,11 @@ class _PanelOperadoraPageState extends State<PanelOperadoraPage> {
           'décimo',
         ];
 
-        final barrioServicio =
-            cantidad > 1 ? '$barrio, ${ordinales[i]} servicio' : barrio;
+        final barrioServicio = [
+          barrio,
+          if (soloVip) 'servicio VIP',
+          if (cantidad > 1) '${ordinales[i]} servicio',
+        ].join(', ');
 
         travelIds.add(travelId);
 

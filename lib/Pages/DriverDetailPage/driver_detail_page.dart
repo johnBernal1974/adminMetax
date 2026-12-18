@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../widget/formulario_sancion_manual.dart';
 import '../../widget/historial_disciplinario.dart';
+import '../../common/floating_image_viewer.dart';
 
 
 class DriverDetailPage extends StatefulWidget {
@@ -31,6 +32,14 @@ class DriverDetailPage extends StatefulWidget {
 
 
 class _DriverDetailPageState extends State<DriverDetailPage> {
+  OverlayEntry? _imageOverlay;
+
+  void _cerrarVisorImagen() {
+    final overlay = _imageOverlay;
+    _imageOverlay = null;
+    overlay?.remove();
+    overlay?.dispose();
+  }
   int _seccionSeleccionada = 0;
   final DriverProvider _driverProvider = DriverProvider();
   bool isDocumentodeidentidadVisible = false;
@@ -86,12 +95,16 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
 
   @override
   void dispose() {
+    _cerrarVisorImagen();
+
     for (final c in _controllers.values) {
       c.dispose();
     }
+
     for (final f in _focusNodes.values) {
       f.dispose();
     }
+
     super.dispose();
   }
 
@@ -6400,13 +6413,19 @@ class _DriverDetailPageState extends State<DriverDetailPage> {
   }
 
   void _openFloatingViewer(String imageUrl) {
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (context) {
-        return _FloatingImageViewer(imageUrl: imageUrl);
-      },
+    if (!mounted || imageUrl.trim().isEmpty) return;
+
+    _cerrarVisorImagen();
+
+    final entry = OverlayEntry(
+      builder: (_) => FloatingImageViewer(
+        imageUrl: imageUrl,
+        onClose: _cerrarVisorImagen,
+      ),
     );
+
+    _imageOverlay = entry;
+    Overlay.of(context).insert(entry);
   }
 
   void _showImageDialog(String imageUrl) {
@@ -6846,155 +6865,6 @@ class VehiculoDetailArgs {
     required this.vehiculo,
     required this.driverId,
   });
-}
-
-class _FloatingImageViewer extends StatefulWidget {
-  final String imageUrl;
-
-  const _FloatingImageViewer({required this.imageUrl});
-
-  @override
-  State<_FloatingImageViewer> createState() => _FloatingImageViewerState();
-}
-
-class _FloatingImageViewerState extends State<_FloatingImageViewer> {
-  double top = 100;
-  double left = 50;
-
-  double width = 300;
-  double height = 400;
-
-  double rotation = 0;
-
-  Offset lastPosition = Offset.zero;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        /// Fondo (tap para cerrar)
-        GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: Container(color: Colors.transparent),
-        ),
-
-        /// Ventana flotante
-        Positioned(
-          top: top,
-          left: left,
-          child: GestureDetector(
-            onPanStart: (details) {
-              lastPosition = details.globalPosition;
-            },
-            onPanUpdate: (details) {
-              setState(() {
-                left += details.globalPosition.dx - lastPosition.dx;
-                top += details.globalPosition.dy - lastPosition.dy;
-                lastPosition = details.globalPosition;
-              });
-            },
-            child: Material(
-              elevation: 10,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: width,
-                height: height,
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    /// 🔝 Barra superior (controles)
-                    Container(
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.rotate_right, color: Colors.white),
-                            onPressed: () {
-                              setState(() {
-                                rotation += 0.25; // 90 grados
-                              });
-                            },
-                          ),
-
-                          IconButton(
-                            icon: const Icon(Icons.zoom_out_map, color: Colors.white),
-                            onPressed: () {
-                              setState(() {
-                                width += 50;
-                                height += 50;
-                              });
-                            },
-                          ),
-
-                          IconButton(
-                            icon: const Icon(Icons.zoom_in_map, color: Colors.white),
-                            onPressed: () {
-                              setState(() {
-                                width = (width - 50).clamp(200, 800);
-                                height = (height - 50).clamp(200, 800);
-                              });
-                            },
-                          ),
-
-                          const Spacer(),
-
-                          IconButton(
-                            icon: const Icon(Icons.close, color: Colors.white),
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    /// 🖼️ Imagen con zoom + rotación
-                    Expanded(
-                      child: InteractiveViewer(
-                        minScale: 0.5,
-                        maxScale: 5,
-                        child: Center(
-                          child: Transform.rotate(
-                            angle: rotation * 3.1416 * 2,
-                            child: Image.network(widget.imageUrl),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    /// 🔽 Esquina para redimensionar
-                    GestureDetector(
-                      onPanUpdate: (details) {
-                        setState(() {
-                          width += details.delta.dx;
-                          height += details.delta.dy;
-
-                          width = width.clamp(200, 800);
-                          height = height.clamp(200, 800);
-                        });
-                      },
-                      child: Container(
-                        height: 20,
-                        width: double.infinity,
-                        alignment: Alignment.bottomRight,
-                        padding: const EdgeInsets.all(4),
-                        child: const Icon(Icons.drag_handle, color: Colors.white54),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class ComentariosAdminWidget extends StatelessWidget {
